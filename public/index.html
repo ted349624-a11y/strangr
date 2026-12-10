@@ -78,6 +78,7 @@
   /* Turnstile: sadece etkileşim gerekirse ekranın ortasında görünür */
   .ts { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 20; }
   .note.warn { color: #ff8a8a; }
+  .ts-inline { min-height: 65px; display: flex; justify-content: center; }
   @media (max-width: 480px) { .online { display: none; } .btn { padding: 0 14px; } }
 </style>
 </head>
@@ -98,7 +99,8 @@
     <div class="rule"><b id="rBonus">+20</b><small id="rBonusTxt">if you keep talking 3 min</small></div>
   </div>
   <button class="cta" id="start">Start chatting</button>
-  <p class="note" id="verify">Checking your browser…</p>
+  <div id="tsLanding" class="ts-inline"></div>
+  <p class="note" id="verify" hidden></p>
   <p class="note">Be kind to the person on the other side. Links are removed automatically.</p>
 </main>
 
@@ -138,24 +140,26 @@
   // ---- Bot koruması (Cloudflare Turnstile) ----
   // Lobiye bağlanmadan önce görünmez bir insan kontrolü yapılır; jeton sunucuda doğrulanır.
   const TURNSTILE_SITEKEY = '0x4AAAAAAGp9w2pZgcD1GXMs';
-  let tsWidget = null;
+  let tsWidget = null, tsMode = null;
   function verifyMsg(text, warn) {
     const el = $('verify'); el.hidden = !text; el.textContent = text || ''; el.classList.toggle('warn', !!warn);
   }
+  // Ana sayfada kutu her zaman görünür; sohbet ekranındayken (yeniden bağlanma) sadece gerekirse ortada çıkar.
   function requestToken() {
     if (!window.turnstile) return;
-    if (tsWidget === null) {
-      tsWidget = window.turnstile.render('#ts', {
-        sitekey: TURNSTILE_SITEKEY,
-        appearance: 'interaction-only',
-        theme: 'dark',
-        'refresh-expired': 'manual',
-        callback: (token) => { if (!ws || ws.readyState > 1) connect(token); },
-        'error-callback': () => { verifyMsg("Couldn't verify your browser. Please refresh the page.", true); },
-      });
-    } else {
-      window.turnstile.reset(tsWidget);
-    }
+    const onLanding = $('landing').style.display !== 'none';
+    const mode = onLanding ? 'always' : 'interaction-only';
+    if (tsWidget !== null && tsMode === mode) { window.turnstile.reset(tsWidget); return; }
+    if (tsWidget !== null) { try { window.turnstile.remove(tsWidget); } catch {} }
+    tsMode = mode;
+    tsWidget = window.turnstile.render(onLanding ? '#tsLanding' : '#ts', {
+      sitekey: TURNSTILE_SITEKEY,
+      appearance: mode,
+      theme: 'dark',
+      'refresh-expired': 'manual',
+      callback: (token) => { verifyMsg(''); if (!ws || ws.readyState > 1) connect(token); },
+      'error-callback': () => { verifyMsg("Couldn't verify your browser. Please refresh the page.", true); },
+    });
   }
   window.onTurnstileLoad = requestToken;
   window.onTurnstileFail = () => verifyMsg('Verification could not load. Disable your ad blocker for this site and refresh.', true);
