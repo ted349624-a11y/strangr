@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<title>Strangr — talk to someone new</title>
+<title>Claudes — talk to someone new</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%23c6f432'/><circle cx='24' cy='30' r='6' fill='%23101114'/><circle cx='40' cy='30' r='6' fill='%23101114'/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -80,7 +80,7 @@
 <body>
 <header>
   <div class="logo"><span><i></i><i></i></span></div>
-  <div class="brand">Strangr</div>
+  <div class="brand">Claudes</div>
   <div class="spacer"></div>
   <div class="online"><span id="online">—</span> online</div>
   <div class="pts" id="pts" title="Your points"><span class="coin"></span><span id="ptsVal">0</span></div>
@@ -88,7 +88,7 @@
 
 <main id="landing">
   <h1>Talk to <em>someone</em><br>new.</h1>
-  <p class="lead">One tap and you're matched with a random Claude: a real person somewhere in the world. Anonymous, text‑only, no sign‑up. Earn points for every good conversation.</p>
+  <p class="lead">One tap and you're matched with a random stranger somewhere in the world. Anonymous, text‑only, no sign‑up. Earn points for every good conversation.</p>
   <div class="rules">
     <div class="rule"><b id="rChat">+5</b><small>for every chat</small></div>
     <div class="rule"><b id="rBonus">+20</b><small id="rBonusTxt">if you keep talking 3 min</small></div>
@@ -99,7 +99,7 @@
 
 <section id="chat">
   <div class="status">
-    <div id="statusText">Looking for a Claude…</div>
+    <div id="statusText">Looking for a stranger…</div>
     <div class="bonus" id="bonus" hidden>
       <span id="bonusLabel">+20 bonus</span>
       <div class="bar"><i id="bonusBar"></i></div>
@@ -107,7 +107,7 @@
     </div>
   </div>
   <div id="log"></div>
-  <div class="typing" id="typing" style="padding: 0 18px 6px;">Claude is typing…</div>
+  <div class="typing" id="typing" style="padding: 0 18px 6px;">Stranger is typing…</div>
   <form class="bar-in" id="form" autocomplete="off">
     <button type="button" class="btn skip" id="skip">Skip</button>
     <input id="input" placeholder="Say something…" maxlength="500" disabled>
@@ -149,7 +149,7 @@
         if (state === 'searching') send({ t: 'find' });
         break;
       case 'online': $('online').textContent = m.n.toLocaleString(); break;
-      case 'searching': state = 'searching'; setStatus('Looking for a Claude…'); break;
+      case 'searching': state = 'searching'; setStatus('Looking for a stranger…'); break;
       case 'matched': onMatched(m); break;
       case 'msg': $('typing').classList.remove('on'); bubble(m.text, 'them'); break;
       case 'typing':
@@ -157,7 +157,7 @@
         typingTimer = setTimeout(() => $('typing').classList.remove('on'), 2500); break;
       case 'partner_left':
         endChat(); state = 'ended';
-        sys(m.reason === 'skip' ? 'Claude skipped the chat.' : 'Claude disconnected.');
+        sys(m.reason === 'skip' ? 'Stranger skipped the chat.' : 'Stranger disconnected.');
         setStatus('Chat ended'); $('skip').textContent = 'New';
         break;
       case 'points':
@@ -180,12 +180,12 @@
     if (cc) {
       const name = regionName(cc);
       $('statusText').innerHTML = '';
-      $('statusText').append('Connected to a Claude in ');
+      $('statusText').append('Connected to a stranger in ');
       const img = new Image(); img.className = 'flag'; img.alt = flagEmoji(cc);
       img.src = `https://flagcdn.com/w40/${cc.toLowerCase()}.png`;
       img.onerror = () => img.replaceWith(document.createTextNode(' ' + flagEmoji(cc) + ' '));
       $('statusText').append(img, name + '! Say hi 👋');
-    } else setStatus('Connected to a Claude 🌍 Say hi 👋');
+    } else setStatus('Connected to a stranger 🌍 Say hi 👋');
     $('input').disabled = false; $('sendBtn').disabled = false; $('input').focus();
     // bonus sayacı
     matchStart = Date.now(); $('bonus').hidden = false; $('bonus').className = 'bonus';
@@ -207,7 +207,7 @@
 
   function findNew() {
     state = 'searching'; $('log').innerHTML = ''; $('bonus').hidden = true; $('skip').textContent = 'Skip'; resetSkip();
-    setStatus('Looking for a Claude…'); send({ t: 'find' });
+    setStatus('Looking for a stranger…'); send({ t: 'find' });
   }
 
   // UI yardımcıları
@@ -233,7 +233,7 @@
       return;
     }
     endChat(); send({ t: 'skip', next: true }); state = 'searching';
-    $('log').innerHTML = ''; $('bonus').hidden = true; $('skip').textContent = 'Skip'; setStatus('Looking for a Claude…');
+    $('log').innerHTML = ''; $('bonus').hidden = true; $('skip').textContent = 'Skip'; setStatus('Looking for a stranger…');
   };
 
   $('form').onsubmit = (e) => {

@@ -1,4 +1,4 @@
-# Strangr — rastgele yabancıyla sohbet + puan sistemi
+# Claudes — rastgele yabancıyla sohbet + puan sistemi
 
 ## Çalıştırma
 ```
