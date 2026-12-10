@@ -15,10 +15,17 @@ export default {
 
     if (url.pathname === '/ws') {
       if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected WebSocket', { status: 426 });
+      const ip = request.headers.get('CF-Connecting-IP') || '';
+      // Bot koruması: Turnstile kontrolünü geçmeyen lobiye giremez (odalara da lobiden bilet almadan girilemez).
+      // TURNSTILE_SECRET tanımlı değilse kontrol atlanır (site kilitlenmesin diye).
+      if (env.TURNSTILE_SECRET) {
+        const ok = await verifyTurnstile(url.searchParams.get('t') || '', ip, env.TURNSTILE_SECRET);
+        if (!ok) return new Response('Verification failed', { status: 403 });
+      }
       // IP ve ülke URL yerine başlıkla aktarılır ki hiçbir log'a düşmesin.
       const headers = new Headers(request.headers);
       headers.set('X-Claudes-CC', request.cf?.country || '');
-      headers.set('X-Claudes-IP', request.headers.get('CF-Connecting-IP') || '');
+      headers.set('X-Claudes-IP', ip);
       const lobby = env.LOBBY.get(env.LOBBY.idFromName('global'));
       return lobby.fetch(new Request(url.origin + '/ws', { headers }));
     }
@@ -54,6 +61,22 @@ async function sha256(text) {
   return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))));
 }
 function send(ws, obj) { try { ws.send(JSON.stringify(obj)); } catch { /* bağlantı kapanmış */ } }
+
+// Turnstile jetonunu Cloudflare'e doğrulatır. Jeton tek kullanımlık ve 5 dakika geçerli.
+async function verifyTurnstile(token, ip, secret) {
+  if (!token || token.length > 2048) return false;
+  const body = new FormData();
+  body.append('secret', secret);
+  body.append('response', token);
+  if (ip) body.append('remoteip', ip);
+  try {
+    const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body });
+    const data = await res.json();
+    return data.success === true;
+  } catch {
+    return false;
+  }
+}
 
 // =====================================================================
 // Lobby: eşleştirme + puan veritabanı

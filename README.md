@@ -16,12 +16,19 @@ Cloudflare Workers üzerinde çalışır: https://claudes.dev
 | BONUS_SECONDS | 180 | Bonus için gereken süre (saniye). |
 | BLOCK_SAME_IP | true | Aynı IP'den gelen iki kişiyi eşleştirmez (puan kasmayı önler). |
 
+## Bot koruması
+- **Cloudflare Turnstile:** sayfa açılınca görünmez bir insan kontrolü yapılır; jeton `/ws` bağlantısında Worker tarafından doğrulanır.
+  Odalara sadece lobiden alınan biletle girilebildiği için bütün sohbet korunur.
+- Site key `public/index.html` içinde (`TURNSTILE_SITEKEY`). Secret key Worker'da **Secret** olarak `TURNSTILE_SECRET` adıyla tanımlı olmalı.
+  Tanımlı değilse kontrol atlanır (site kilitlenmesin diye).
+- Ek olarak Cloudflare panelinden **Bot Fight Mode** açılabilir.
+
 ## Gizlilik: neler saklanıyor?
 - **Saklanan tek şey puanlar.** Lobby'nin SQLite'ında, anonim kimliğin SHA-256 özeti ile toplam puan.
 - **Mesajlar** yalnızca karşı tarafa iletilir, hiçbir yere yazılmaz.
 - **IP ve ülke** sadece bağlantı açıkken bellekte durur.
 - **Workers logları kapalı.**
-- **Harici istek yok:** bayraklar `public/flags/` içinden gelir (flag-icons, MIT lisansı), yazı tipi cihazın kendi fontudur.
+- **Tek harici istek Turnstile** (challenges.cloudflare.com, yine Cloudflare). Bayraklar `public/flags/` içinden gelir (flag-icons, MIT lisansı), yazı tipi cihazın kendi fontudur.
 
 ## Geliştirme
 ```
