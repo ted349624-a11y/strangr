@@ -78,7 +78,9 @@
   /* Turnstile: sadece etkileşim gerekirse ekranın ortasında görünür */
   .ts { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 20; }
   .note.warn { color: #ff8a8a; }
-  .ts-inline { min-height: 65px; display: flex; justify-content: center; }
+  .ts-inline { min-height: 65px; display: flex; justify-content: center; transition: opacity .3s; }
+  .ts-inline.fade { opacity: 0; }
+  [hidden] { display: none !important; }
   @media (max-width: 480px) { .online { display: none; } .btn { padding: 0 14px; } }
 </style>
 </head>
@@ -140,7 +142,15 @@
   // ---- Bot koruması (Cloudflare Turnstile) ----
   // Lobiye bağlanmadan önce görünmez bir insan kontrolü yapılır; jeton sunucuda doğrulanır.
   const TURNSTILE_SITEKEY = '0x4AAAAAAGp9w2pZgcD1GXMs';
-  let tsWidget = null, tsMode = null;
+  let tsWidget = null, tsMode = null, tsHideTimer = null;
+  function hideLandingBox() {
+    clearTimeout(tsHideTimer);
+    // "Success" kısa bir süre görünsün, sonra yumuşakça kaybolsun
+    tsHideTimer = setTimeout(() => {
+      $('tsLanding').classList.add('fade');
+      tsHideTimer = setTimeout(() => { $('tsLanding').hidden = true; }, 300);
+    }, 1200);
+  }
   function verifyMsg(text, warn) {
     const el = $('verify'); el.hidden = !text; el.textContent = text || ''; el.classList.toggle('warn', !!warn);
   }
@@ -149,6 +159,7 @@
     if (!window.turnstile) return;
     const onLanding = $('landing').style.display !== 'none';
     const mode = onLanding ? 'always' : 'interaction-only';
+    if (onLanding) { clearTimeout(tsHideTimer); $('tsLanding').classList.remove('fade'); $('tsLanding').hidden = false; }
     if (tsWidget !== null && tsMode === mode) { window.turnstile.reset(tsWidget); return; }
     if (tsWidget !== null) { try { window.turnstile.remove(tsWidget); } catch {} }
     tsMode = mode;
@@ -157,7 +168,11 @@
       appearance: mode,
       theme: 'dark',
       'refresh-expired': 'manual',
-      callback: (token) => { verifyMsg(''); if (!ws || ws.readyState > 1) connect(token); },
+      callback: (token) => {
+        verifyMsg('');
+        if (tsMode === 'always') hideLandingBox(); // doğrulama bitince kutu kaybolur
+        if (!ws || ws.readyState > 1) connect(token);
+      },
       'error-callback': () => { verifyMsg("Couldn't verify your browser. Please refresh the page.", true); },
     });
   }
