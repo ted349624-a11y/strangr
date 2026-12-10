@@ -17,5 +17,5 @@
     "BONUS_SECONDS": "180",
     "BLOCK_SAME_IP": "true"
   },
-  "observability": { "enabled": true }
+  "observability": { "enabled": false, "logs": { "enabled": false } }
 }

@@ -7,11 +7,13 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === '/ws') {
       if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected WebSocket', { status: 426 });
-      // Ülke ve IP bilgisini Cloudflare'den alıp Durable Object'e aktar
-      url.searchParams.set('cc', request.cf?.country || '');
-      url.searchParams.set('ip', request.headers.get('CF-Connecting-IP') || '');
+      // Ülke ve IP sadece bellekte kullanılır (bayrak + aynı ağdan puan kasmayı önleme), hiçbir yere yazılmaz.
+      // URL yerine başlıkla aktarılır ki hiçbir log'a düşmesin.
+      const headers = new Headers(request.headers);
+      headers.set('X-Strangr-CC', request.cf?.country || '');
+      headers.set('X-Strangr-IP', request.headers.get('CF-Connecting-IP') || '');
       const stub = env.LOBBY.get(env.LOBBY.idFromName('global'));
-      return stub.fetch(new Request(url.toString(), request));
+      return stub.fetch(new Request(url.origin + '/ws', { headers }));
     }
     return env.ASSETS.fetch(request);
   },
@@ -58,11 +60,10 @@ export class Lobby extends DurableObject {
   }
 
   async fetch(request) {
-    const url = new URL(request.url);
     const [client, server] = Object.values(new WebSocketPair());
     server.accept();
     const user = {
-      ws: server, ip: url.searchParams.get('ip') || '', country: url.searchParams.get('cc') || null,
+      ws: server, ip: request.headers.get('X-Strangr-IP') || '', country: request.headers.get('X-Strangr-CC') || null,
       clientId: null, key: null, pair: null, lastPartner: null, rate: [],
     };
     if (user.country === 'XX' || user.country === 'T1') user.country = null; // bilinmiyor / Tor

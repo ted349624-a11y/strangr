@@ -40,3 +40,10 @@ Kalıcı Node sunucusu ve WebSocket destekleyen bir yer gerekir: Railway, Render
 ## Sonraki adım (kripto)
 Puanlar şu an anonim tarayıcı kimliğine bağlı. Kripto entegrasyonu için:
 cüzdan bağlama (Phantom) → puanları cüzdan adresine bağlama → puanları token'a çevirme veya ödül dağıtımı.
+
+## Gizlilik: neler saklanıyor?
+- **Saklanan tek şey puanlar.** Durable Object SQLite'ında, anonim kimliğin SHA-256 özeti ile toplam puan olarak tutuluyor.
+- **Mesajlar** yalnızca karşı tarafa iletiliyor, hiçbir yere yazılmıyor.
+- **IP ve ülke** sadece bağlantı açıkken bellekte duruyor (bayrak ve aynı ağdan puan kasmayı önlemek için). Bağlantı kapanınca siliniyor.
+- **Workers logları kapalı** (`wrangler.jsonc` → `observability`).
+- **Harici istek yok:** Google Fonts yok, bayraklar `public/flags/` içinden geliyor (flag-icons, MIT lisansı).

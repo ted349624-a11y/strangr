@@ -5,8 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Claudes — talk to someone new</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%23c6f432'/><circle cx='24' cy='30' r='6' fill='%23101114'/><circle cx='40' cy='30' r='6' fill='%23101114'/></svg>">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root {
     --bg: #101114; --panel: #17191e; --line: #262932; --text: #f1f2f4; --muted: #8b90a0;
@@ -14,7 +12,7 @@
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; }
-  body { font-family: 'Space Grotesk', system-ui, sans-serif; background: var(--bg); color: var(--text);
+  body { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background: var(--bg); color: var(--text);
     display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
   button { font: inherit; cursor: pointer; }
 
@@ -182,7 +180,7 @@
       $('statusText').innerHTML = '';
       $('statusText').append('Connected to a stranger in ');
       const img = new Image(); img.className = 'flag'; img.alt = flagEmoji(cc);
-      img.src = `https://flagcdn.com/w40/${cc.toLowerCase()}.png`;
+      img.src = `/flags/${cc.toLowerCase()}.svg`;
       img.onerror = () => img.replaceWith(document.createTextNode(' ' + flagEmoji(cc) + ' '));
       $('statusText').append(img, name + '! Say hi 👋');
     } else setStatus('Connected to a stranger 🌍 Say hi 👋');
