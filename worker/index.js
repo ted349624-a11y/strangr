@@ -47,6 +47,50 @@ const URL_RE = /\b((https?:\/\/|www\.)\S+|\S+\.(com|net|org|io|xyz|gg|me|app|dev
 const MAX_MSG_LEN = 500;
 const JOIN_TIMEOUT_MS = 20000; // eşleşen kişi bu sürede odaya bağlanmazsa sohbet iptal
 
+// ---------- profil: rol, etiketler, pitch kartı ----------
+// Profil sadece kullanıcının tarayıcısında saklanır; sunucu yalnızca eşleşme/sohbet süresince bellekte tutar.
+const ROLES = ['build', 'join', 'curious'];
+const TAGS = ['frontend', 'backend', 'mobile', 'design', 'ai-agents', 'marketing', 'crypto', 'games', 'data', 'writing', 'no-code', 'business'];
+// Pitch kartında sadece bu sitelere link verilebilir (sohbette link yasak, spam/dolandırıcılık için)
+const LINK_HOSTS = ['github.com', 'gitlab.com', 'claude.ai', 'x.com', 'twitter.com', 'linkedin.com', 'youtube.com', 'youtu.be',
+  'producthunt.com', 'huggingface.co', 'itch.io', 'vercel.app', 'pages.dev', 'workers.dev', 'netlify.app', 'github.io', 'replit.app'];
+const GOOD_MATCH = 3;      // bu puan ve üstü hemen eşleşir (ör. proje sahibi ↔ katılmak isteyen)
+const WAIT_MS = 6000;      // daha iyi eşleşme beklenecek en uzun süre; sonra kim varsa onunla
+
+function cleanText(v, max) {
+  return typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '';
+}
+function cleanLink(v) {
+  try {
+    const u = new URL(String(v || '').trim());
+    if (u.protocol !== 'https:') return '';
+    const h = u.hostname.toLowerCase();
+    if (!LINK_HOSTS.some((d) => h === d || h.endsWith('.' + d))) return '';
+    u.username = ''; u.password = '';
+    return u.href.length <= 200 ? u.href : '';
+  } catch { return ''; }
+}
+function cleanProfile(p) {
+  p = p && typeof p === 'object' ? p : {};
+  const role = ROLES.includes(p.role) ? p.role : 'curious';
+  const tags = [...new Set(Array.isArray(p.tags) ? p.tags : [])].filter((t) => TAGS.includes(t)).slice(0, 3);
+  let pitch = null;
+  if (role === 'build' && p.pitch && typeof p.pitch === 'object') {
+    const name = cleanText(p.pitch.name, 40).replace(URL_RE, '').trim();
+    if (name) pitch = { name, one: cleanText(p.pitch.one, 140).replace(URL_RE, '[link removed]'), link: cleanLink(p.pitch.link) };
+  }
+  return { role, tags, pitch };
+}
+// Eşleşme puanı: proje sahibi ↔ katılmak isteyen en üstte, ortak etiketler artı puan.
+function matchScore(a, b) {
+  const pa = a.profile || { role: 'curious', tags: [] }, pb = b.profile || { role: 'curious', tags: [] };
+  const overlap = pa.tags.filter((t) => pb.tags.includes(t)).length;
+  const roles = [pa.role, pb.role].sort().join('+');
+  const base = { 'build+join': 3, 'build+build': 1, 'build+curious': 1, 'curious+join': 1, 'curious+curious': 1, 'join+join': 0 }[roles] ?? 0;
+  return base + overlap * (roles === 'build+join' ? 2 : 1);
+}
+const publicProfile = (u) => (u.profile ? { role: u.profile.role, tags: u.profile.tags, pitch: u.profile.pitch } : null);
+
 function config(env) {
   return {
     chatPoints: Number(env.CHAT_POINTS) || 5,
@@ -90,6 +134,7 @@ export class Lobby extends DurableObject {
     this.users = new Set();
     this.queue = [];
     this.onlineTimer = null;
+    this.matchTimer = null;
   }
 
   // ---- puanlar (odalar RPC ile çağırır) ----
@@ -134,7 +179,7 @@ export class Lobby extends DurableObject {
     }
     if (!user.key) return;
 
-    if (m.t === 'find') return this.enqueue(user);
+    if (m.t === 'find') return this.find(user, m.profile);
     if (m.t === 'cancel') { this.queue = this.queue.filter((u) => u !== user); return; }
   }
 
@@ -159,17 +204,45 @@ export class Lobby extends DurableObject {
     return true;
   }
 
-  async enqueue(user) {
+  // ---- eşleştirme ----
+  // Kuyruğa girince en uygun kişi aranır. Çok iyi bir eşleşme (GOOD_MATCH) varsa hemen eşleşir;
+  // yoksa WAIT_MS kadar daha iyisi beklenir, sonra kim varsa onunla eşleşir. Kimse sonsuza kadar beklemez.
+  find(user, profile) {
     if (user.matching || this.queue.includes(user)) return;
-    const partner = this.queue.find((u) => this.canPair(u, user));
-    if (!partner) {
-      this.queue.push(user);
-      send(user.ws, { t: 'searching' });
-      return;
+    user.profile = cleanProfile(profile);
+    user.queuedAt = Date.now();
+    this.queue.push(user);
+    send(user.ws, { t: 'searching' });
+    this.tryMatch(user);
+    this.ensureMatchTimer();
+  }
+
+  tryMatch(user) {
+    if (!this.queue.includes(user)) return;
+    let best = null, bestScore = -1;
+    for (const u of this.queue) {
+      if (u === user || !this.canPair(u, user)) continue;
+      const sc = matchScore(u, user);
+      if (sc > bestScore) { bestScore = sc; best = u; }
     }
-    // Eşleşme bulundu: önce kuyruktan çıkar (await sırasında başka biri kapmasın)
-    this.queue = this.queue.filter((u) => u !== partner);
-    const a = partner, b = user;
+    if (!best) return;
+    const now = Date.now();
+    if (bestScore >= GOOD_MATCH || now - user.queuedAt >= WAIT_MS || now - best.queuedAt >= WAIT_MS) {
+      this.startMatch(best, user);
+    }
+  }
+
+  ensureMatchTimer() {
+    if (this.matchTimer) return;
+    this.matchTimer = setInterval(() => {
+      if (this.queue.length < 2) { clearInterval(this.matchTimer); this.matchTimer = null; return; }
+      for (const u of [...this.queue]) this.tryMatch(u); // en uzun bekleyen önce
+    }, 1000);
+  }
+
+  async startMatch(a, b) {
+    // Önce kuyruktan çıkar (await sırasında başka biri kapmasın)
+    this.queue = this.queue.filter((u) => u !== a && u !== b);
     a.matching = b.matching = true;
     a.lastPartner = b.clientId; b.lastPartner = a.clientId;
 
@@ -184,13 +257,14 @@ export class Lobby extends DurableObject {
       });
     } catch {
       a.matching = b.matching = false;
-      for (const u of [a, b]) if (this.users.has(u)) { this.queue.push(u); send(u.ws, { t: 'searching' }); }
+      for (const u of [a, b]) if (this.users.has(u)) { u.queuedAt = Date.now(); this.queue.push(u); send(u.ws, { t: 'searching' }); }
+      this.ensureMatchTimer();
       return;
     }
     a.matching = b.matching = false;
     const room = roomId.toString();
-    send(a.ws, { t: 'matched', room, ticket: ticketA, country: b.country });
-    send(b.ws, { t: 'matched', room, ticket: ticketB, country: a.country });
+    send(a.ws, { t: 'matched', room, ticket: ticketA, country: b.country, partner: publicProfile(b) });
+    send(b.ws, { t: 'matched', room, ticket: ticketB, country: a.country, partner: publicProfile(a) });
   }
 }
 
@@ -255,6 +329,20 @@ export class Room extends DurableObject {
     if (m.t === 'typing') { const o = this.other(ws); if (o) send(o, { t: 'typing' }); return; }
 
     if (m.t === 'leave') return this.end(ws, 'skip');
+
+    // İletişim takası: iki taraf da "Connect" derse iletişim bilgileri karşılıklı gösterilir.
+    // Bilgi sadece bu bağlantının ekinde (bellekte) durur; sohbet bitince silinir.
+    if (m.t === 'connect') {
+      const contact = cleanText(m.contact, 80);
+      if (!contact || me.contact) return;
+      ws.serializeAttachment({ ...me, contact });
+      const o = this.other(ws);
+      if (!o) return;
+      const theirs = o.deserializeAttachment().contact;
+      if (theirs) { send(ws, { t: 'connected', contact: theirs }); send(o, { t: 'connected', contact }); }
+      else send(o, { t: 'connect_req' });
+      return;
+    }
 
     if (m.t === 'msg') {
       if (typeof m.text !== 'string') return;

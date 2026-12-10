@@ -1,6 +1,14 @@
-# Claudes: rastgele yabancıyla sohbet + puan sistemi
+# Claudes: Claude ile proje yapanlar için eşleşme ve ekip bulma
 
 Cloudflare Workers üzerinde çalışır: https://claudes.dev
+
+## Özellikler
+- **Rol ve etiketlerle eşleşme:** 🛠️ proje yapıyorum / 🤝 katılmak istiyorum / 👀 keşfediyorum + en fazla 3 etiket.
+  Proje sahibi ↔ katılmak isteyen ve ortak etiketler öncelikli; en fazla 6 saniye daha iyi eşleşme beklenir.
+- **Pitch kartı:** proje adı, tek cümle, izinli sitelerden bir link (GitHub, claude.ai, X, Vercel…). Eşleşince karşı tarafa ilk bu gösterilir.
+- **Karşılıklı iletişim takası:** iki taraf da Connect derse iletişim bilgileri gösterilir; tek taraflıysa hiçbir şey paylaşılmaz.
+- **Puanlar:** sohbet başına +5, 3 dakika konuşana +20.
+- Profil **sadece kullanıcının tarayıcısında** saklanır; sunucu yalnızca eşleşme ve sohbet süresince bellekte tutar.
 
 ## Mimari
 - **`/ws` → Lobby** (tek Durable Object): sadece eşleştirme, online sayısı ve puan veritabanı.

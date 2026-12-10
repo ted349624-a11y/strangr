@@ -5,19 +5,22 @@
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#101114">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<title>Claudes — talk to someone new</title>
+<title>Claudes — find your co-builder</title>
+<meta name="description" content="Get matched one-on-one with people building with Claude. Pitch your project, find teammates, or see what others are making.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%23c6f432'/><circle cx='24' cy='30' r='6' fill='%23101114'/><circle cx='40' cy='30' r='6' fill='%23101114'/></svg>">
 <style>
   :root {
     color-scheme: dark; /* site zaten koyu: tarayıcıların zorla karanlık mod uygulamasını engeller */
-    --bg: #101114; --panel: #17191e; --line: #262932; --text: #f1f2f4; --muted: #8b90a0;
-    --accent: #c6f432; --accent-ink: #101114; --me: #c6f432; --them: #23262e; --gold: #ffcf4a;
+    --bg: #101114; --panel: #17191e; --panel2: #1d2026; --line: #262932; --text: #f1f2f4; --muted: #8b90a0;
+    --accent: #c6f432; --accent-ink: #101114; --me: #c6f432; --them: #23262e; --gold: #ffcf4a; --blue: #7cc4ff;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; }
   body { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background: var(--bg); color: var(--text);
     display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
-  button { font: inherit; cursor: pointer; }
+  button { font: inherit; cursor: pointer; color: inherit; }
+  input { font: inherit; }
+  [hidden] { display: none !important; }
 
   header { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--line); flex-shrink: 0; }
   .logo { width: 34px; height: 34px; border-radius: 10px; background: var(--accent); display: grid; place-items: center; }
@@ -27,41 +30,95 @@
   .online { color: var(--muted); font-size: 14px; display: flex; align-items: center; gap: 6px; }
   .online::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 8px #3ddc84; }
   .pts { display: flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line);
-    padding: 6px 12px; border-radius: 999px; font-weight: 600; font-variant-numeric: tabular-nums; position: relative; }
+    padding: 6px 12px; border-radius: 999px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .pts .coin { width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffe58a, var(--gold) 60%, #c99a1a); }
   .pts.bump { animation: bump .5s; }
   @keyframes bump { 30% { transform: scale(1.15); border-color: var(--gold); } }
+  .icon-btn { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; height: 34px; padding: 0 12px; font-size: 14px; font-weight: 600; }
 
-  /* Landing */
-  #landing { flex: 1; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 32px 22px; gap: 22px; }
-  #landing h1 { font-size: clamp(36px, 8vw, 64px); line-height: 1; letter-spacing: -0.04em; font-weight: 700; }
+  /* ---------- Landing ---------- */
+  .screen { flex: 1; overflow-y: auto; min-height: 0; }
+  #landing { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 32px 22px; gap: 20px; }
+  #landing h1 { font-size: clamp(36px, 8.5vw, 64px); line-height: 1; letter-spacing: -0.04em; font-weight: 700; }
   #landing h1 em { font-style: normal; color: var(--accent); }
-  #landing p.lead { color: var(--muted); font-size: 17px; max-width: 460px; line-height: 1.5; }
-  .rules { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
-  .rule { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px 18px; min-width: 160px; text-align: left; }
-  .rule b { font-size: 24px; color: var(--gold); display: block; }
-  .rule small { color: var(--muted); font-size: 13px; }
+  #landing p.lead { color: var(--muted); font-size: 17px; max-width: 480px; line-height: 1.5; }
+  .how { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 520px; width: 100%; }
+  .how div { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 10px; font-size: 13px; color: var(--muted); line-height: 1.35; }
+  .how b { display: block; font-size: 22px; margin-bottom: 4px; }
+  .how strong { color: var(--text); display: block; font-size: 14px; margin-bottom: 2px; }
+  .pills { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; font-size: 13px; color: var(--muted); }
+  .pills > span { border: 1px solid var(--line); border-radius: 999px; padding: 5px 10px; }
+  .pills b { color: var(--gold); }
   .cta { background: var(--accent); color: var(--accent-ink); border: none; border-radius: 16px; padding: 18px 44px; font-size: 19px; font-weight: 700;
     box-shadow: 0 6px 0 #7c9a1c; transition: transform .08s, box-shadow .08s; }
   .cta:active { transform: translateY(4px); box-shadow: 0 2px 0 #7c9a1c; }
-  .note { color: var(--muted); font-size: 12px; }
+  .link-btn { background: none; border: none; color: var(--muted); text-decoration: underline; font-size: 14px; }
+  .note { color: var(--muted); font-size: 12px; line-height: 1.5; max-width: 460px; }
+  .note.warn { color: #ff8a8a; }
+  .disclaimer { color: #6b7080; font-size: 11px; max-width: 420px; line-height: 1.5; }
 
-  /* Chat */
-  #chat { flex: 1; display: none; flex-direction: column; min-height: 0; }
+  /* ---------- Setup ---------- */
+  #setup { display: none; padding: 26px 20px 40px; }
+  .form { max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 26px; }
+  .form h2 { font-size: 26px; letter-spacing: -0.03em; }
+  .q { display: flex; flex-direction: column; gap: 10px; }
+  .q > label, .q > .label { font-weight: 700; font-size: 16px; }
+  .q .hint { color: var(--muted); font-size: 13px; margin-top: -4px; }
+  .roles { display: grid; gap: 10px; }
+  .role { text-align: left; display: flex; gap: 14px; align-items: center; background: var(--panel); border: 1.5px solid var(--line); border-radius: 16px; padding: 14px 16px; }
+  .role b { font-size: 26px; }
+  .role strong { display: block; font-size: 16px; }
+  .role small { color: var(--muted); font-size: 13px; }
+  .role.on { border-color: var(--accent); background: #1b2110; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { background: var(--panel); border: 1.5px solid var(--line); border-radius: 999px; padding: 8px 14px; font-size: 14px; }
+  .chip.on { border-color: var(--accent); color: var(--accent); }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field span { font-size: 13px; color: var(--muted); }
+  .field input { height: 48px; border-radius: 12px; border: 1px solid var(--line); background: #0c0d10; color: var(--text); padding: 0 14px; font-size: 16px; outline: none; }
+  .field input:focus { border-color: var(--accent); }
+  .field .err { color: #ff8a8a; font-size: 12px; }
+  .pitch-box { display: flex; flex-direction: column; gap: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+  .actions { display: flex; gap: 12px; align-items: center; }
+  .actions .cta { flex: 1; padding: 16px; font-size: 17px; }
+
+  /* ---------- Chat ---------- */
+  #chat { display: none; flex-direction: column; }
   .status { padding: 12px 18px 10px; text-align: center; font-size: 15px; border-bottom: 1px solid var(--line); flex-shrink: 0; }
   .status .flag { width: 22px; height: 16px; border-radius: 3px; vertical-align: -2px; margin: 0 4px; object-fit: cover; }
   .bonus { margin-top: 10px; display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
   .bar { flex: 1; height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; }
   .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--gold)); border-radius: 99px; transition: width .9s linear; }
   .bonus.done { color: var(--gold); } .bonus.missed { opacity: .5; }
-  #log { flex: 1; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 8px; }
+  .connect-row { margin-top: 10px; display: flex; justify-content: center; gap: 8px; }
+  .connect-btn { background: var(--panel2); border: 1.5px solid var(--line); border-radius: 999px; padding: 7px 16px; font-size: 14px; font-weight: 600; }
+  .connect-btn.pulse { border-color: var(--blue); color: var(--blue); animation: pulse 1.4s infinite; }
+  .connect-btn.done { border-color: #3ddc84; color: #3ddc84; }
+  .connect-btn:disabled { opacity: .8; cursor: default; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(124,196,255,.15); } }
+  .contact-form { display: flex; gap: 8px; width: 100%; max-width: 420px; }
+  .contact-form input { flex: 1; min-width: 0; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: #0c0d10; color: var(--text); padding: 0 12px; font-size: 15px; outline: none; }
+  .contact-form input:focus { border-color: var(--blue); }
+  .contact-form button { border: none; border-radius: 10px; background: var(--blue); color: #0b1a26; font-weight: 700; padding: 0 14px; }
+  #log { flex: 1; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+  .card { align-self: stretch; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; animation: pop .2s ease-out; }
+  .card .kicker { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .card .title { font-size: 18px; font-weight: 700; }
+  .card .one { color: #c9ccd6; line-height: 1.4; }
+  .card a { color: var(--blue); text-decoration: none; font-size: 14px; word-break: break-all; }
+  .card .tags { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; color: var(--muted); align-items: center; }
+  .card .tags span { border: 1px solid var(--line); border-radius: 999px; padding: 3px 9px; color: var(--text); }
+  .card.contact { border-color: #2f6b45; background: #12201a; }
+  .card.contact .val { font-size: 17px; font-weight: 700; word-break: break-all; user-select: all; }
+  .card.contact button { align-self: flex-start; background: #3ddc84; color: #08210f; border: none; border-radius: 8px; padding: 6px 12px; font-weight: 700; font-size: 13px; }
   .msg { max-width: 78%; padding: 10px 14px; border-radius: 18px; line-height: 1.4; font-size: 16px; word-wrap: break-word; white-space: pre-wrap; animation: pop .15s ease-out; }
-  @keyframes pop { from { transform: scale(.94); opacity: 0; } }
+  @keyframes pop { from { transform: scale(.96); opacity: 0; } }
   .msg.me { align-self: flex-end; background: var(--me); color: var(--accent-ink); border-bottom-right-radius: 6px; }
   .msg.them { align-self: flex-start; background: var(--them); border-bottom-left-radius: 6px; }
   .sys { align-self: center; color: var(--muted); font-size: 13px; text-align: center; padding: 4px 0; }
   .sys.reward { color: var(--gold); font-weight: 600; }
-  .typing { align-self: flex-start; color: var(--muted); font-size: 13px; padding-left: 4px; visibility: hidden; }
+  .sys.blue { color: var(--blue); font-weight: 600; }
+  .typing { align-self: flex-start; color: var(--muted); font-size: 13px; padding: 0 18px 6px; visibility: hidden; }
   .typing.on { visibility: visible; }
   .bar-in { display: flex; gap: 10px; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); flex-shrink: 0; }
   .btn { border-radius: 14px; padding: 0 18px; height: 52px; font-weight: 700; font-size: 16px; border: 1px solid var(--line); background: var(--panel); color: var(--text); flex-shrink: 0; }
@@ -69,19 +126,17 @@
   .btn.send { background: var(--accent); color: var(--accent-ink); border: none; }
   .btn:disabled { opacity: .4; cursor: default; }
   #input { flex: 1; min-width: 0; height: 52px; border-radius: 14px; border: 1px solid var(--line); background: #0c0d10; color: var(--text);
-    padding: 0 16px; font: inherit; font-size: 16px; outline: none; }
+    padding: 0 16px; font-size: 16px; outline: none; }
   #input:focus { border-color: var(--accent); }
 
   .toast { position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--gold); color: #1d1600; font-weight: 700;
     padding: 10px 18px; border-radius: 999px; box-shadow: 0 8px 30px rgba(0,0,0,.5); animation: toast 2.2s forwards; z-index: 10; white-space: nowrap; }
   @keyframes toast { 0% { opacity: 0; transform: translate(-50%, 10px); } 12%, 80% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, 10px); } }
-  /* Turnstile: sadece etkileşim gerekirse ekranın ortasında görünür */
+  /* Turnstile */
   .ts { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 20; }
-  .note.warn { color: #ff8a8a; }
   .ts-inline { min-height: 65px; display: flex; justify-content: center; transition: opacity .3s; }
   .ts-inline.fade { opacity: 0; }
-  [hidden] { display: none !important; }
-  @media (max-width: 480px) { .online { display: none; } .btn { padding: 0 14px; } }
+  @media (max-width: 480px) { .online { display: none; } .btn { padding: 0 14px; } .how { grid-template-columns: 1fr; } .how div { display: flex; gap: 12px; text-align: left; align-items: center; } .how b { margin: 0; } }
 </style>
 </head>
 <body>
@@ -91,34 +146,93 @@
   <div class="spacer"></div>
   <div class="online"><span id="online">—</span> online</div>
   <div class="pts" id="pts" title="Your points"><span class="coin"></span><span id="ptsVal">0</span></div>
+  <button class="icon-btn" id="profileBtn" title="Edit your profile" hidden>Profile</button>
 </header>
 
-<main id="landing">
-  <h1>Talk to <em>someone</em><br>new.</h1>
-  <p class="lead">One tap and you're matched with a random stranger somewhere in the world. Anonymous, text‑only, no sign‑up. Earn points for every good conversation.</p>
-  <div class="rules">
-    <div class="rule"><b id="rChat">+5</b><small>for every chat</small></div>
-    <div class="rule"><b id="rBonus">+20</b><small id="rBonusTxt">if you keep talking 3 min</small></div>
+<!-- ================= Ana sayfa ================= -->
+<main id="landing" class="screen">
+  <h1>Find your <em>Claude</em><br>co-builder.</h1>
+  <p class="lead">Get matched one-on-one with people building with Claude. Pitch your project, find a teammate, or see what others are making. Anonymous until you both tap Connect.</p>
+  <div class="how">
+    <div><b>🛠️</b><span><strong>Pitch</strong>Show your project card to every match</span></div>
+    <div><b>🎯</b><span><strong>Match</strong>Builders meet people with the skills they need</span></div>
+    <div><b>🤝</b><span><strong>Connect</strong>Swap contacts only if you both want to</span></div>
   </div>
-  <button class="cta" id="start">Start chatting</button>
+  <button class="cta" id="start">Get started</button>
+  <button class="link-btn" id="editProfile" hidden>Edit my profile</button>
   <div id="tsLanding" class="ts-inline"></div>
   <p class="note" id="verify" hidden></p>
-  <p class="note">Be kind to the person on the other side. Links are removed automatically.</p>
+  <div class="pills"><span><b id="rChat">+5</b> points per chat</span><span><b id="rBonus">+20</b> <span id="rBonusTxt">after 3 min</span></span></div>
+  <p class="note">Be kind. Links in chat are removed automatically. Your profile is saved only on this device.</p>
+  <p class="disclaimer">Claudes is an independent community for people who build with Claude. It is not affiliated with, endorsed by, or sponsored by Anthropic.</p>
 </main>
+
+<!-- ================= Profil kurulumu ================= -->
+<section id="setup" class="screen">
+  <form class="form" id="setupForm" autocomplete="off" novalidate>
+    <h2>Set up your profile</h2>
+
+    <div class="q">
+      <div class="label">What brings you here?</div>
+      <div class="roles" id="roles">
+        <button type="button" class="role" data-role="build"><b>🛠️</b><span><strong>I'm building something</strong><small>Find teammates or feedback for your project</small></span></button>
+        <button type="button" class="role" data-role="join"><b>🤝</b><span><strong>I want to join a project</strong><small>Offer your skills to people who are building</small></span></button>
+        <button type="button" class="role" data-role="curious"><b>👀</b><span><strong>Just exploring</strong><small>See what people are making with Claude</small></span></button>
+      </div>
+    </div>
+
+    <div class="q">
+      <div class="label" id="tagsLabel">What are you into?</div>
+      <div class="hint">Pick up to 3. We use these to find a better match.</div>
+      <div class="chips" id="chips"></div>
+    </div>
+
+    <div class="q" id="pitchQ" hidden>
+      <div class="label">Your project card</div>
+      <div class="hint">Every person you match with sees this first.</div>
+      <div class="pitch-box">
+        <label class="field"><span>Project name</span><input id="pName" maxlength="40" placeholder="e.g. Recipe Remix"></label>
+        <label class="field"><span>One-liner</span><input id="pOne" maxlength="140" placeholder="What it does, in one sentence"></label>
+        <label class="field"><span>Link (optional)</span><input id="pLink" maxlength="200" inputmode="url" placeholder="https://github.com/… or a claude.ai share link">
+          <span class="err" id="pLinkErr" hidden>Use an https link from GitHub, claude.ai, X, YouTube, LinkedIn, Product Hunt, Vercel, Netlify, Cloudflare Pages or similar.</span></label>
+        <span class="err" id="pNameErr" hidden>Give your project a name.</span>
+      </div>
+    </div>
+
+    <div class="q">
+      <label class="label" for="contact">How can a teammate reach you? <span style="font-weight:400;color:var(--muted)">(optional)</span></label>
+      <div class="hint">Only shown to someone when you both tap Connect.</div>
+      <div class="field"><input id="contact" maxlength="80" placeholder="@handle on X, Discord username, or email"></div>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="link-btn" id="setupBack">Back</button>
+      <button type="submit" class="cta" id="setupGo">Find a match</button>
+    </div>
+  </form>
+</section>
 
 <div id="ts" class="ts"></div>
 
-<section id="chat">
+<!-- ================= Sohbet ================= -->
+<section id="chat" class="screen">
   <div class="status">
-    <div id="statusText">Looking for a stranger…</div>
+    <div id="statusText">Finding someone for you…</div>
     <div class="bonus" id="bonus" hidden>
       <span id="bonusLabel">+20 bonus</span>
       <div class="bar"><i id="bonusBar"></i></div>
       <span id="bonusTime">3:00</span>
     </div>
+    <div class="connect-row" id="connectRow" hidden>
+      <button class="connect-btn" id="connectBtn">🤝 Connect</button>
+      <form class="contact-form" id="contactForm" hidden>
+        <input id="contactInput" maxlength="80" placeholder="Your @X, Discord or email">
+        <button type="submit">Share</button>
+      </form>
+    </div>
   </div>
   <div id="log"></div>
-  <div class="typing" id="typing" style="padding: 0 18px 6px;">Stranger is typing…</div>
+  <div class="typing" id="typing">Typing…</div>
   <form class="bar-in" id="form" autocomplete="off">
     <button type="button" class="btn skip" id="skip">Skip</button>
     <input id="input" placeholder="Say something…" maxlength="500" disabled>
@@ -132,20 +246,48 @@
   const regionName = (() => { try { const d = new Intl.DisplayNames(['en'], { type: 'region' }); return (c) => d.of(c); } catch { return (c) => c; } })();
   const flagEmoji = (cc) => cc.toUpperCase().replace(/./g, (ch) => String.fromCodePoint(127397 + ch.charCodeAt(0)));
 
+  // ---- Profil (sadece bu cihazda, localStorage'da) ----
+  const TAGS = { frontend: 'Frontend', backend: 'Backend', mobile: 'Mobile', design: 'Design', 'ai-agents': 'AI agents', marketing: 'Marketing',
+    crypto: 'Crypto', games: 'Games', data: 'Data', writing: 'Writing', 'no-code': 'No-code', business: 'Business' };
+  const ROLE_INFO = {
+    build: { emoji: '🛠️', who: 'a builder', tagsQ: 'What do you need help with?', tagsLabel: 'Looking for' },
+    join: { emoji: '🤝', who: 'someone who wants to join a project', tagsQ: 'What can you help with?', tagsLabel: 'Can help with' },
+    curious: { emoji: '👀', who: 'someone exploring', tagsQ: 'What are you into?', tagsLabel: 'Into' },
+  };
+  const LINK_HOSTS = ['github.com', 'gitlab.com', 'claude.ai', 'x.com', 'twitter.com', 'linkedin.com', 'youtube.com', 'youtu.be',
+    'producthunt.com', 'huggingface.co', 'itch.io', 'vercel.app', 'pages.dev', 'workers.dev', 'netlify.app', 'github.io', 'replit.app'];
+  function okLink(v) {
+    try { const u = new URL(v); const h = u.hostname.toLowerCase(); return u.protocol === 'https:' && LINK_HOSTS.some((d) => h === d || h.endsWith('.' + d)); }
+    catch { return false; }
+  }
+  let profile = null;
+  try { profile = JSON.parse(localStorage.getItem('claudes_profile') || 'null'); } catch {}
+  function saveProfile() { try { localStorage.setItem('claudes_profile', JSON.stringify(profile)); } catch {} }
+  // Lobiye gönderilen kısım: iletişim bilgisi ASLA gönderilmez (sadece iki taraf da Connect derse odaya gider)
+  const publicProfile = () => profile ? { role: profile.role, tags: profile.tags, pitch: profile.role === 'build' ? profile.pitch : null } : null;
+
   // ws = lobi bağlantısı (eşleştirme), room = o anki sohbet odası bağlantısı
-  let ws, room = null, pending = null, clientId, state = 'idle', retry = 0, cfg = { chatPoints: 5, bonusPoints: 20, bonusSeconds: 180 };
-  let bonusInterval = null, matchStart = 0, typingTimer = null, lastTypingSent = 0, skipArmed = false, skipTimer = null;
+  let ws, room = null, pending = null, partner = null, clientId, state = 'idle', retry = 0, cfg = { chatPoints: 5, bonusPoints: 20, bonusSeconds: 180 };
+  let bonusInterval = null, matchStart = 0, typingTimer = null, lastTypingSent = 0, skipArmed = false, skipTimer = null, connectState = 'none';
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
 
   try { clientId = localStorage.getItem('strangr_id'); } catch {}
 
+  // ---- Ekranlar ----
+  function show(name) {
+    for (const id of ['landing', 'setup', 'chat']) $(id).style.display = id === name ? (id === 'chat' ? 'flex' : (id === 'landing' ? 'flex' : 'block')) : 'none';
+    $('profileBtn').hidden = !profile || name === 'setup';
+  }
+  function refreshLanding() {
+    $('start').textContent = profile ? 'Start matching' : 'Get started';
+    $('editProfile').hidden = !profile;
+  }
+
   // ---- Bot koruması (Cloudflare Turnstile) ----
-  // Lobiye bağlanmadan önce görünmez bir insan kontrolü yapılır; jeton sunucuda doğrulanır.
   const TURNSTILE_SITEKEY = '0x4AAAAAAGp9w2pZgcD1GXMs';
   let tsWidget = null, tsMode = null, tsHideTimer = null;
   function hideLandingBox() {
     clearTimeout(tsHideTimer);
-    // "Success" kısa bir süre görünsün, sonra yumuşakça kaybolsun
     tsHideTimer = setTimeout(() => {
       $('tsLanding').classList.add('fade');
       tsHideTimer = setTimeout(() => { $('tsLanding').hidden = true; }, 300);
@@ -154,7 +296,7 @@
   function verifyMsg(text, warn) {
     const el = $('verify'); el.hidden = !text; el.textContent = text || ''; el.classList.toggle('warn', !!warn);
   }
-  // Ana sayfada kutu her zaman görünür; sohbet ekranındayken (yeniden bağlanma) sadece gerekirse ortada çıkar.
+  // Ana sayfada kutu görünür; başka ekrandayken (yeniden bağlanma) sadece gerekirse ortada çıkar.
   function requestToken() {
     if (!window.turnstile) return;
     const onLanding = $('landing').style.display !== 'none';
@@ -164,13 +306,10 @@
     if (tsWidget !== null) { try { window.turnstile.remove(tsWidget); } catch {} }
     tsMode = mode;
     tsWidget = window.turnstile.render(onLanding ? '#tsLanding' : '#ts', {
-      sitekey: TURNSTILE_SITEKEY,
-      appearance: mode,
-      theme: 'dark',
-      'refresh-expired': 'manual',
+      sitekey: TURNSTILE_SITEKEY, appearance: mode, theme: 'dark', 'refresh-expired': 'manual',
       callback: (token) => {
         verifyMsg('');
-        if (tsMode === 'always') hideLandingBox(); // doğrulama bitince kutu kaybolur
+        if (tsMode === 'always') hideLandingBox();
         if (!ws || ws.readyState > 1) connect(token);
       },
       'error-callback': () => { verifyMsg("Couldn't verify your browser. Please refresh the page.", true); },
@@ -183,8 +322,6 @@
     ws = new WebSocket(`${proto}://${location.host}/ws?t=${encodeURIComponent(token || '')}`);
     ws.onopen = () => { retry = 0; ws.send(JSON.stringify({ t: 'hello', id: clientId })); };
     ws.onmessage = (e) => handle(JSON.parse(e.data));
-    // Lobi bağlantısı koparsa açık sohbet etkilenmez; arıyorsak yeniden bağlanınca aramaya devam edilir.
-    // Her yeni bağlantı için yeni bir Turnstile jetonu alınır (jetonlar tek kullanımlık).
     ws.onclose = () => setTimeout(requestToken, Math.min(1000 * 2 ** retry++, 10000));
   }
 
@@ -202,40 +339,49 @@
 
   function partnerLeft(reason) {
     closeRoom(); endChat(); state = 'ended';
-    sys(reason === 'skip' ? 'Stranger skipped the chat.' : 'Stranger disconnected.');
-    setStatus('Chat ended'); $('skip').textContent = 'New';
+    sys(reason === 'skip' ? 'They skipped the chat.' : 'They disconnected.');
+    setStatus('Chat ended'); $('skip').textContent = 'Next';
   }
 
   function handle(m) {
     switch (m.t) {
-      // ---- lobiden gelenler ----
+      // ---- lobiden ----
       case 'welcome':
         clientId = m.id; try { localStorage.setItem('strangr_id', m.id); } catch {}
         verifyMsg('');
         cfg = m; setPoints(m.points, false); $('online').textContent = m.online.toLocaleString();
         $('rChat').textContent = '+' + m.chatPoints; $('rBonus').textContent = '+' + m.bonusPoints;
-        $('rBonusTxt').textContent = 'if you keep talking ' + fmtDur(m.bonusSeconds);
-        if (state === 'searching') send({ t: 'find' });
+        $('rBonusTxt').textContent = 'after ' + fmtDur(m.bonusSeconds);
+        if (state === 'searching') send({ t: 'find', profile: publicProfile() });
         break;
       case 'online': $('online').textContent = m.n.toLocaleString(); break;
-      case 'searching': if (state === 'searching') setStatus('Looking for a stranger…'); break;
+      case 'searching': if (state === 'searching') setStatus('Finding someone for you…'); break;
       case 'matched':
         if (state !== 'searching') return;
         state = 'connecting'; pending = m; setStatus('Connecting…'); openRoom(m); break;
-      // ---- odadan gelenler ----
+      // ---- odadan ----
       case 'ready': if (state === 'connecting') onMatched({ ...pending, ...m }); break;
       case 'msg': $('typing').classList.remove('on'); bubble(m.text, 'them'); break;
       case 'typing':
         $('typing').classList.add('on'); clearTimeout(typingTimer);
         typingTimer = setTimeout(() => $('typing').classList.remove('on'), 2500); break;
       case 'partner_left': if (state === 'chatting' || state === 'connecting') partnerLeft(m.reason); break;
+      case 'connect_req':
+        if (connectState === 'none') { $('connectBtn').classList.add('pulse'); $('connectBtn').textContent = '🤝 Connect back'; }
+        sys('🤝 They want to swap contacts. Tap Connect if you want to too.', 'blue');
+        break;
+      case 'connected':
+        connectState = 'done'; $('contactForm').hidden = true; $('connectBtn').hidden = false;
+        $('connectBtn').className = 'connect-btn done'; $('connectBtn').textContent = '✅ Connected'; $('connectBtn').disabled = true;
+        contactCard(m.contact);
+        break;
       case 'points':
         setPoints(m.total, true);
         if (m.reason === 'bonus') {
-          toast(`+${m.delta} bonus 🔥`); sys(`+${m.delta} points — time bonus unlocked`, true);
+          toast(`+${m.delta} bonus 🔥`); sys(`+${m.delta} points — time bonus unlocked`, 'reward');
           $('bonus').classList.add('done'); $('bonusLabel').textContent = `+${m.delta} earned`; $('bonusTime').textContent = '✓';
           clearInterval(bonusInterval);
-        } else { toast(`+${m.delta} points`); sys(`+${m.delta} points for this chat`, true); }
+        } else { toast(`+${m.delta} points`); sys(`+${m.delta} points for this chat`, 'reward'); }
         break;
       case 'bonus_missed':
         $('bonus').classList.add('missed'); $('bonusLabel').textContent = 'No messages — no bonus'; clearInterval(bonusInterval); break;
@@ -244,17 +390,22 @@
   }
 
   function onMatched(m) {
-    state = 'chatting'; $('log').innerHTML = ''; resetSkip(); $('skip').textContent = 'Skip';
+    state = 'chatting'; partner = m.partner || null; $('log').innerHTML = ''; resetSkip(); $('skip').textContent = 'Skip';
+    const info = ROLE_INFO[partner?.role] || ROLE_INFO.curious;
     const cc = m.country;
+    $('statusText').innerHTML = '';
+    $('statusText').append(`${info.emoji} You're talking to ${info.who}`);
     if (cc) {
-      const name = regionName(cc);
-      $('statusText').innerHTML = '';
-      $('statusText').append('Connected to a stranger in ');
+      $('statusText').append(' from ');
       const img = new Image(); img.className = 'flag'; img.alt = flagEmoji(cc);
       img.src = `/flags/${cc.toLowerCase()}.svg`;
       img.onerror = () => img.replaceWith(document.createTextNode(' ' + flagEmoji(cc) + ' '));
-      $('statusText').append(img, name + '! Say hi 👋');
-    } else setStatus('Connected to a stranger 🌍 Say hi 👋');
+      $('statusText').append(img, regionName(cc));
+    }
+    partnerCard(partner);
+    // Connect butonu
+    connectState = 'none'; $('connectRow').hidden = false; $('contactForm').hidden = true; $('connectBtn').hidden = false;
+    $('connectBtn').className = 'connect-btn'; $('connectBtn').textContent = '🤝 Connect'; $('connectBtn').disabled = false;
     $('input').disabled = false; $('sendBtn').disabled = false; $('input').focus();
     // bonus sayacı
     matchStart = Date.now(); $('bonus').hidden = false; $('bonus').className = 'bonus';
@@ -269,29 +420,136 @@
     tick(); bonusInterval = setInterval(tick, 1000);
   }
 
+  // Karşı tarafın kartı: proje sahibiyse pitch kartı, değilse rolü ve etiketleri
+  function partnerCard(p) {
+    const info = ROLE_INFO[p?.role] || ROLE_INFO.curious;
+    const card = el('div', 'card');
+    if (p?.pitch) {
+      card.append(el('div', 'kicker', '🛠️ Their project'), el('div', 'title', p.pitch.name));
+      if (p.pitch.one) card.append(el('div', 'one', p.pitch.one));
+      if (p.pitch.link) {
+        const a = el('a', '', '🔗 ' + p.pitch.link.replace(/^https:\/\//, '').replace(/\/$/, ''));
+        a.href = p.pitch.link; a.target = '_blank'; a.rel = 'noopener noreferrer nofollow ugc';
+        card.append(a);
+      }
+    } else {
+      card.append(el('div', 'kicker', `${info.emoji} ${p?.role === 'join' ? 'Wants to join a project' : p?.role === 'build' ? 'Building something' : 'Exploring'}`));
+    }
+    if (p?.tags?.length) {
+      const t = el('div', 'tags', info.tagsLabel + ':');
+      for (const tag of p.tags) t.append(el('span', '', TAGS[tag] || tag));
+      card.append(t);
+    }
+    $('log').append(card); scroll();
+  }
+
+  function contactCard(contact) {
+    const card = el('div', 'card contact');
+    card.append(el('div', 'kicker', '✅ You are connected'), el('div', 'val', contact));
+    const b = el('button', '', 'Copy');
+    b.onclick = async () => { try { await navigator.clipboard.writeText(contact); b.textContent = 'Copied ✓'; } catch { b.textContent = 'Select & copy above'; } };
+    card.append(b);
+    $('log').append(card); scroll();
+  }
+
+  function doConnect(contact) {
+    connectState = 'waiting'; sendRoom({ t: 'connect', contact });
+    $('contactForm').hidden = true; $('connectBtn').hidden = false; $('connectBtn').classList.remove('pulse');
+    $('connectBtn').textContent = '⏳ Waiting for them…'; $('connectBtn').disabled = true;
+    sys('You asked to swap contacts. If they tap Connect too, you will both see each other\'s contact.', 'blue');
+  }
+
   function endChat() {
     clearInterval(bonusInterval); $('typing').classList.remove('on');
     $('input').disabled = true; $('sendBtn').disabled = true; resetSkip();
+    if (connectState !== 'done') $('connectRow').hidden = true;
+    else $('connectBtn').disabled = true;
   }
 
   function findNew() {
-    state = 'searching'; $('log').innerHTML = ''; $('bonus').hidden = true; $('skip').textContent = 'Skip'; resetSkip();
-    setStatus('Looking for a stranger…'); send({ t: 'find' });
+    state = 'searching'; partner = null; $('log').innerHTML = ''; $('bonus').hidden = true; $('connectRow').hidden = true;
+    $('skip').textContent = 'Skip'; resetSkip();
+    setStatus('Finding someone for you…'); send({ t: 'find', profile: publicProfile() });
   }
 
-  // UI yardımcıları
+  function leaveChat() {
+    if (state === 'chatting' || state === 'connecting') { sendRoom({ t: 'leave' }); closeRoom(); endChat(); }
+    if (state === 'searching') send({ t: 'cancel' });
+    state = 'idle';
+  }
+
+  // ---- Profil formu ----
+  let draft = null;
+  function openSetup() {
+    leaveChat();
+    draft = profile ? JSON.parse(JSON.stringify(profile)) : { role: null, tags: [], pitch: { name: '', one: '', link: '' }, contact: '' };
+    draft.pitch = draft.pitch || { name: '', one: '', link: '' };
+    $('pName').value = draft.pitch.name || ''; $('pOne').value = draft.pitch.one || ''; $('pLink').value = draft.pitch.link || '';
+    $('contact').value = draft.contact || '';
+    $('pLinkErr').hidden = true; $('pNameErr').hidden = true;
+    renderSetup(); show('setup'); $('setup').scrollTop = 0;
+  }
+  function renderSetup() {
+    for (const b of $('roles').children) b.classList.toggle('on', b.dataset.role === draft.role);
+    $('tagsLabel').textContent = (ROLE_INFO[draft.role] || ROLE_INFO.curious).tagsQ;
+    $('chips').innerHTML = '';
+    for (const [k, label] of Object.entries(TAGS)) {
+      const c = el('button', 'chip' + (draft.tags.includes(k) ? ' on' : ''), label); c.type = 'button';
+      c.onclick = () => {
+        if (draft.tags.includes(k)) draft.tags = draft.tags.filter((t) => t !== k);
+        else if (draft.tags.length < 3) draft.tags.push(k);
+        renderSetup();
+      };
+      $('chips').append(c);
+    }
+    $('pitchQ').hidden = draft.role !== 'build';
+    $('setupGo').disabled = !draft.role; $('setupGo').style.opacity = draft.role ? 1 : .5;
+  }
+  for (const b of $('roles').children) b.onclick = () => { draft.role = b.dataset.role; renderSetup(); };
+  $('setupBack').onclick = () => { refreshLanding(); show('landing'); };
+  $('setupForm').onsubmit = (e) => {
+    e.preventDefault();
+    if (!draft.role) return;
+    const pitch = { name: $('pName').value.trim(), one: $('pOne').value.trim(), link: $('pLink').value.trim() };
+    if (draft.role === 'build') {
+      $('pNameErr').hidden = !!pitch.name;
+      $('pLinkErr').hidden = !pitch.link || okLink(pitch.link);
+      if (!pitch.name || (pitch.link && !okLink(pitch.link))) return;
+    }
+    profile = { role: draft.role, tags: draft.tags.slice(0, 3), pitch: draft.role === 'build' ? pitch : null, contact: $('contact').value.trim() };
+    saveProfile(); refreshLanding();
+    show('chat'); findNew();
+  };
+
+  // ---- Yardımcılar ----
+  function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function setStatus(t) { $('statusText').textContent = t; }
-  function bubble(text, who) { const d = document.createElement('div'); d.className = 'msg ' + who; d.textContent = text; $('log').appendChild(d); scroll(); }
-  function sys(text, reward) { const d = document.createElement('div'); d.className = 'sys' + (reward ? ' reward' : ''); d.textContent = text; $('log').appendChild(d); scroll(); }
+  function bubble(text, who) { $('log').append(el('div', 'msg ' + who, text)); scroll(); }
+  function sys(text, kind) { $('log').append(el('div', 'sys' + (kind ? ' ' + kind : ''), text)); scroll(); }
   function scroll() { $('log').scrollTop = $('log').scrollHeight; }
   function setPoints(n, anim) { $('ptsVal').textContent = n.toLocaleString(); if (anim) { const p = $('pts'); p.classList.remove('bump'); void p.offsetWidth; p.classList.add('bump'); } }
-  function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2300); }
+  function toast(t) { const d = el('div', 'toast', t); document.body.append(d); setTimeout(() => d.remove(), 2300); }
   function fmtClock(s) { s = Math.ceil(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
   function fmtDur(s) { return s % 60 === 0 ? (s / 60) + ' min' : s + ' sec'; }
   function resetSkip() { skipArmed = false; clearTimeout(skipTimer); $('skip').classList.remove('confirm'); }
 
-  // Olaylar
-  $('start').onclick = () => { $('landing').style.display = 'none'; $('chat').style.display = 'flex'; findNew(); };
+  // ---- Olaylar ----
+  $('start').onclick = () => { if (!profile) return openSetup(); show('chat'); findNew(); };
+  $('editProfile').onclick = openSetup;
+  $('profileBtn').onclick = openSetup;
+
+  $('connectBtn').onclick = () => {
+    if (state !== 'chatting' || connectState !== 'none') return;
+    if (profile?.contact) return doConnect(profile.contact);
+    $('connectBtn').hidden = true; $('contactForm').hidden = false; $('contactInput').focus();
+  };
+  $('contactForm').onsubmit = (e) => {
+    e.preventDefault();
+    const c = $('contactInput').value.trim();
+    if (!c) return;
+    profile.contact = c; saveProfile(); // bir dahaki sefere sorulmasın
+    doConnect(c);
+  };
 
   $('skip').onclick = () => {
     if (state === 'ended') return findNew();
@@ -319,6 +577,7 @@
 
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('chat').style.display === 'flex') $('skip').click(); });
 
+  refreshLanding(); show('landing');
   if (window.turnstile) requestToken();
 })();
 </script>
