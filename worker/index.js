@@ -1,72 +1,92 @@
-// Strangr — Cloudflare Workers sürümü
-// Statik dosyalar (public/) Workers Assets ile, sohbet ve puanlar tek bir Durable Object ile çalışır.
+// Claudes — Cloudflare Workers sürümü
+//
+// Mimari:
+//   /ws          → Lobby (tek Durable Object): sadece eşleştirme, online sayısı ve puan veritabanı.
+//   /room/:id    → Room (her sohbete ayrı Durable Object): mesajlar, "yazıyor", +5 / +20 puan.
+// Böylece yük binlerce odaya dağılır; odalar boşta beklerken uyur (hibernation).
+//
+// Gizlilik: kalıcı olarak saklanan tek şey puanlar (Lobby'nin SQLite'ında, anonim kimliğin SHA-256 özeti ile).
+// Mesajlar hiçbir yere yazılmaz. IP ve ülke sadece bellekte tutulur.
 import { DurableObject } from 'cloudflare:workers';
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+
     if (url.pathname === '/ws') {
       if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected WebSocket', { status: 426 });
-      // Ülke ve IP sadece bellekte kullanılır (bayrak + aynı ağdan puan kasmayı önleme), hiçbir yere yazılmaz.
-      // URL yerine başlıkla aktarılır ki hiçbir log'a düşmesin.
+      // IP ve ülke URL yerine başlıkla aktarılır ki hiçbir log'a düşmesin.
       const headers = new Headers(request.headers);
-      headers.set('X-Strangr-CC', request.cf?.country || '');
-      headers.set('X-Strangr-IP', request.headers.get('CF-Connecting-IP') || '');
-      const stub = env.LOBBY.get(env.LOBBY.idFromName('global'));
-      return stub.fetch(new Request(url.origin + '/ws', { headers }));
+      headers.set('X-Claudes-CC', request.cf?.country || '');
+      headers.set('X-Claudes-IP', request.headers.get('CF-Connecting-IP') || '');
+      const lobby = env.LOBBY.get(env.LOBBY.idFromName('global'));
+      return lobby.fetch(new Request(url.origin + '/ws', { headers }));
     }
+
+    const m = url.pathname.match(/^\/room\/([a-f0-9]{64})$/);
+    if (m) {
+      if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected WebSocket', { status: 426 });
+      let id;
+      try { id = env.ROOM.idFromString(m[1]); } catch { return new Response('Bad room', { status: 400 }); }
+      return env.ROOM.get(id).fetch(request);
+    }
+
     return env.ASSETS.fetch(request);
   },
 };
 
+// ---------- yardımcılar ----------
 const URL_RE = /\b((https?:\/\/|www\.)\S+|\S+\.(com|net|org|io|xyz|gg|me|app|dev|ru|tk|link|click)(\/\S*)?)\b/gi;
 const MAX_MSG_LEN = 500;
+const JOIN_TIMEOUT_MS = 20000; // eşleşen kişi bu sürede odaya bağlanmazsa sohbet iptal
 
+function config(env) {
+  return {
+    chatPoints: Number(env.CHAT_POINTS) || 5,
+    bonusPoints: Number(env.BONUS_POINTS) || 20,
+    bonusSeconds: Number(env.BONUS_SECONDS) || 180,
+    blockSameIp: String(env.BLOCK_SAME_IP ?? 'true') === 'true',
+  };
+}
+function hex(bytes) { return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join(''); }
+function randomId() { return hex(crypto.getRandomValues(new Uint8Array(16))); }
 async function sha256(text) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))));
 }
-function randomId() {
-  return [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
+function send(ws, obj) { try { ws.send(JSON.stringify(obj)); } catch { /* bağlantı kapanmış */ } }
 
+// =====================================================================
+// Lobby: eşleştirme + puan veritabanı
+// =====================================================================
 export class Lobby extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.sql = ctx.storage.sql;
     this.sql.exec('CREATE TABLE IF NOT EXISTS points (k TEXT PRIMARY KEY, v INTEGER NOT NULL)');
-    this.cfg = {
-      chatPoints: Number(env.CHAT_POINTS) || 5,
-      bonusPoints: Number(env.BONUS_POINTS) || 20,
-      bonusSeconds: Number(env.BONUS_SECONDS) || 180,
-      blockSameIp: String(env.BLOCK_SAME_IP ?? 'true') === 'true',
-    };
+    this.cfg = config(env);
     this.users = new Set();
     this.queue = [];
     this.onlineTimer = null;
   }
 
+  // ---- puanlar (odalar RPC ile çağırır) ----
   getPoints(key) {
     const row = this.sql.exec('SELECT v FROM points WHERE k = ?', key).toArray()[0];
     return row ? row.v : 0;
   }
-  addPoints(user, delta, reason) {
-    this.sql.exec('INSERT INTO points (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = v + excluded.v', user.key, delta);
-    this.send(user, { t: 'points', total: this.getPoints(user.key), delta, reason });
+  async addPoints(key, delta) {
+    if (typeof key !== 'string' || !/^[a-f0-9]{64}$/.test(key) || !Number.isInteger(delta) || delta <= 0 || delta > 1000) return null;
+    this.sql.exec('INSERT INTO points (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = v + excluded.v', key, delta);
+    return this.getPoints(key);
   }
 
-  send(user, obj) {
-    try { user.ws.send(JSON.stringify(obj)); } catch { /* bağlantı kapanmış */ }
-  }
-
+  // ---- bağlantılar ----
   async fetch(request) {
     const [client, server] = Object.values(new WebSocketPair());
     server.accept();
-    const user = {
-      ws: server, ip: request.headers.get('X-Strangr-IP') || '', country: request.headers.get('X-Strangr-CC') || null,
-      clientId: null, key: null, pair: null, lastPartner: null, rate: [],
-    };
-    if (user.country === 'XX' || user.country === 'T1') user.country = null; // bilinmiyor / Tor
+    let country = request.headers.get('X-Claudes-CC') || null;
+    if (country === 'XX' || country === 'T1') country = null; // bilinmiyor / Tor
+    const user = { ws: server, ip: request.headers.get('X-Claudes-IP') || '', country, clientId: null, key: null, lastPartner: null, matching: false };
 
     server.addEventListener('message', (e) => this.onMessage(user, e.data).catch(() => {}));
     const close = () => this.onClose(user);
@@ -85,47 +105,18 @@ export class Lobby extends DurableObject {
       this.users.add(user);
       this.startOnlineTimer();
       const c = this.cfg;
-      this.send(user, { t: 'welcome', id: user.clientId, points: this.getPoints(user.key), country: user.country,
+      send(user.ws, { t: 'welcome', id: user.clientId, points: this.getPoints(user.key), country: user.country,
         online: this.users.size, chatPoints: c.chatPoints, bonusPoints: c.bonusPoints, bonusSeconds: c.bonusSeconds });
       return;
     }
     if (!user.key) return;
 
     if (m.t === 'find') return this.enqueue(user);
-
-    if (m.t === 'skip') {
-      this.queue = this.queue.filter((u) => u !== user);
-      this.endPair(user, 'skip');
-      if (m.next) this.enqueue(user);
-      return;
-    }
-
-    if (m.t === 'typing') { const p = this.partnerOf(user); if (p) this.send(p, { t: 'typing' }); return; }
-
-    if (m.t === 'msg') {
-      const p = this.partnerOf(user);
-      if (!p || typeof m.text !== 'string') return;
-      const now = Date.now();
-      user.rate = user.rate.filter((t) => now - t < 3000);
-      if (user.rate.length >= 8) return this.send(user, { t: 'error', text: 'Too fast — slow down a bit.' });
-      user.rate.push(now);
-      const text = m.text.trim().slice(0, MAX_MSG_LEN).replace(URL_RE, '[link removed]');
-      if (!text) return;
-      this.send(p, { t: 'msg', text });
-      const pair = user.pair;
-      pair.msgs.set(user, pair.msgs.get(user) + 1);
-      // +5: iki taraf da en az bir mesaj yazınca
-      if (!pair.chatAwarded && pair.msgs.get(pair.a) > 0 && pair.msgs.get(pair.b) > 0) {
-        pair.chatAwarded = true;
-        this.addPoints(pair.a, this.cfg.chatPoints, 'chat');
-        this.addPoints(pair.b, this.cfg.chatPoints, 'chat');
-      }
-    }
+    if (m.t === 'cancel') { this.queue = this.queue.filter((u) => u !== user); return; }
   }
 
   onClose(user) {
     this.queue = this.queue.filter((u) => u !== user);
-    this.endPair(user, 'disconnect');
     this.users.delete(user);
     if (this.users.size === 0 && this.onlineTimer) { clearInterval(this.onlineTimer); this.onlineTimer = null; }
   }
@@ -133,55 +124,179 @@ export class Lobby extends DurableObject {
   startOnlineTimer() {
     if (this.onlineTimer) return;
     this.onlineTimer = setInterval(() => {
-      for (const u of this.users) this.send(u, { t: 'online', n: this.users.size });
+      const n = this.users.size;
+      for (const u of this.users) send(u.ws, { t: 'online', n });
     }, 5000);
   }
 
   canPair(a, b) {
-    if (a === b || a.clientId === b.clientId) return false;
-    if (this.cfg.blockSameIp && a.ip && a.ip === b.ip) return false;
+    if (a === b || a.clientId === b.clientId) return false;            // aynı kişi iki sekmede
+    if (this.cfg.blockSameIp && a.ip && a.ip === b.ip) return false;    // aynı ağdan puan kasma
     if (a.lastPartner === b.clientId && b.lastPartner === a.clientId && this.queue.length > 2) return false;
     return true;
   }
 
-  enqueue(user) {
-    if (user.pair || this.queue.includes(user)) return;
+  async enqueue(user) {
+    if (user.matching || this.queue.includes(user)) return;
     const partner = this.queue.find((u) => this.canPair(u, user));
-    if (partner) {
-      this.queue = this.queue.filter((u) => u !== partner);
-      this.startPair(partner, user);
-    } else {
+    if (!partner) {
       this.queue.push(user);
-      this.send(user, { t: 'searching' });
+      send(user.ws, { t: 'searching' });
+      return;
+    }
+    // Eşleşme bulundu: önce kuyruktan çıkar (await sırasında başka biri kapmasın)
+    this.queue = this.queue.filter((u) => u !== partner);
+    const a = partner, b = user;
+    a.matching = b.matching = true;
+    a.lastPartner = b.clientId; b.lastPartner = a.clientId;
+
+    const roomId = this.env.ROOM.newUniqueId();
+    const ticketA = randomId(), ticketB = randomId();
+    try {
+      await this.env.ROOM.get(roomId).init({
+        users: {
+          [ticketA]: { side: 'a', key: a.key },
+          [ticketB]: { side: 'b', key: b.key },
+        },
+      });
+    } catch {
+      a.matching = b.matching = false;
+      for (const u of [a, b]) if (this.users.has(u)) { this.queue.push(u); send(u.ws, { t: 'searching' }); }
+      return;
+    }
+    a.matching = b.matching = false;
+    const room = roomId.toString();
+    send(a.ws, { t: 'matched', room, ticket: ticketA, country: b.country });
+    send(b.ws, { t: 'matched', room, ticket: ticketB, country: a.country });
+  }
+}
+
+// =====================================================================
+// Room: tek bir sohbet (iki kişi). WebSocket Hibernation ile boşta uyur.
+// Durum ctx.storage'da, kişi bilgisi WebSocket eklerinde (attachment) tutulur.
+// Sohbet bitince odanın tüm verisi silinir.
+// =====================================================================
+export class Room extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.cfg = config(env);
+    this.rate = new Map(); // bellekte hız sınırı (uyuyunca sıfırlanır, sorun değil)
+  }
+
+  lobby() { return this.env.LOBBY.get(this.env.LOBBY.idFromName('global')); }
+
+  async init(data) {
+    await this.ctx.storage.put('s', { users: data.users, phase: 'waiting', msgs: { a: 0, b: 0 }, chatAwarded: false, bonusDone: false });
+    await this.ctx.storage.setAlarm(Date.now() + JOIN_TIMEOUT_MS);
+    return true;
+  }
+
+  async fetch() {
+    const [client, server] = Object.values(new WebSocketPair());
+    this.ctx.acceptWebSocket(server);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  joined() {
+    return this.ctx.getWebSockets().filter((ws) => ws.deserializeAttachment()?.side);
+  }
+  other(ws) {
+    const me = ws.deserializeAttachment()?.side;
+    return this.joined().find((w) => w !== ws && w.deserializeAttachment().side !== me);
+  }
+
+  async webSocketMessage(ws, raw) {
+    let m; try { m = JSON.parse(raw); } catch { return; }
+    const s = await this.ctx.storage.get('s');
+    if (!s) { send(ws, { t: 'partner_left', reason: 'ended' }); try { ws.close(1000, 'ended'); } catch {} return; }
+    const me = ws.deserializeAttachment();
+
+    if (m.t === 'join') {
+      if (me?.side) return;
+      const u = typeof m.ticket === 'string' ? s.users[m.ticket] : null;
+      if (!u || this.joined().some((w) => w.deserializeAttachment().side === u.side)) {
+        send(ws, { t: 'partner_left', reason: 'ended' }); try { ws.close(1008, 'bad ticket'); } catch {}
+        return;
+      }
+      ws.serializeAttachment({ side: u.side, key: u.key });
+      if (this.joined().length === 2 && s.phase === 'waiting') {
+        s.phase = 'live';
+        await this.ctx.storage.put('s', s);
+        await this.ctx.storage.setAlarm(Date.now() + this.cfg.bonusSeconds * 1000);
+        for (const w of this.joined()) send(w, { t: 'ready', bonusSeconds: this.cfg.bonusSeconds, bonusPoints: this.cfg.bonusPoints });
+      }
+      return;
+    }
+    if (!me?.side || s.phase !== 'live') return;
+
+    if (m.t === 'typing') { const o = this.other(ws); if (o) send(o, { t: 'typing' }); return; }
+
+    if (m.t === 'leave') return this.end(ws, 'skip');
+
+    if (m.t === 'msg') {
+      if (typeof m.text !== 'string') return;
+      const now = Date.now();
+      const r = (this.rate.get(ws) || []).filter((t) => now - t < 3000);
+      if (r.length >= 8) return send(ws, { t: 'error', text: 'Too fast — slow down a bit.' });
+      r.push(now); this.rate.set(ws, r);
+      const text = m.text.trim().slice(0, MAX_MSG_LEN).replace(URL_RE, '[link removed]');
+      if (!text) return;
+      const o = this.other(ws);
+      if (o) send(o, { t: 'msg', text });
+
+      // Sayaç sadece ilk mesajlara kadar güncellenir; sonrasında depolamaya yazmaya gerek yok.
+      if (!s.chatAwarded) {
+        s.msgs[me.side]++;
+        const award = s.msgs.a > 0 && s.msgs.b > 0;
+        if (award) s.chatAwarded = true;
+        await this.ctx.storage.put('s', s);
+        // +5: iki taraf da en az bir mesaj yazınca (boş skip'lerle puan kasılmasın)
+        if (award) await this.award(this.cfg.chatPoints, 'chat');
+      }
     }
   }
 
-  startPair(a, b) {
-    const c = this.cfg;
-    const pair = { a, b, msgs: new Map([[a, 0], [b, 0]]), chatAwarded: false };
-    a.pair = pair; b.pair = pair;
-    a.lastPartner = b.clientId; b.lastPartner = a.clientId;
-    const info = { bonusSeconds: c.bonusSeconds, chatPoints: c.chatPoints, bonusPoints: c.bonusPoints };
-    this.send(a, { t: 'matched', country: b.country, ...info });
-    this.send(b, { t: 'matched', country: a.country, ...info });
-    pair.bonusTimer = setTimeout(() => {
-      if (a.pair !== pair || b.pair !== pair) return;
-      if (!pair.chatAwarded) { this.send(a, { t: 'bonus_missed' }); this.send(b, { t: 'bonus_missed' }); return; }
-      this.addPoints(a, c.bonusPoints, 'bonus');
-      this.addPoints(b, c.bonusPoints, 'bonus');
-    }, c.bonusSeconds * 1000);
+  async award(delta, reason) {
+    const lobby = this.lobby();
+    for (const w of this.joined()) {
+      const { key } = w.deserializeAttachment();
+      try {
+        const total = await lobby.addPoints(key, delta);
+        if (total !== null) send(w, { t: 'points', total, delta, reason });
+      } catch { /* puan yazılamadı; sohbet devam eder */ }
+    }
   }
 
-  endPair(user, reason) {
-    const pair = user.pair;
-    if (!pair) return;
-    clearTimeout(pair.bonusTimer);
-    const other = pair.a === user ? pair.b : pair.a;
-    pair.a.pair = null; pair.b.pair = null;
-    this.send(other, { t: 'partner_left', reason });
+  async alarm() {
+    const s = await this.ctx.storage.get('s');
+    if (!s) return;
+    if (s.phase === 'waiting') {
+      // karşı taraf hiç bağlanmadı
+      for (const w of this.ctx.getWebSockets()) { send(w, { t: 'partner_left', reason: 'disconnect' }); try { w.close(1000, 'timeout'); } catch {} }
+      await this.ctx.storage.deleteAll();
+      return;
+    }
+    if (s.phase === 'live' && !s.bonusDone) {
+      if (this.joined().length < 2) return;
+      if (!s.chatAwarded) { for (const w of this.joined()) send(w, { t: 'bonus_missed' }); return; }
+      s.bonusDone = true;
+      await this.ctx.storage.put('s', s);
+      await this.award(this.cfg.bonusPoints, 'bonus');
+    }
   }
 
-  partnerOf(user) {
-    return user.pair ? (user.pair.a === user ? user.pair.b : user.pair.a) : null;
+  async end(ws, reason) {
+    const o = this.other(ws);
+    if (o) { send(o, { t: 'partner_left', reason }); try { o.close(1000, 'ended'); } catch {} }
+    try { ws.close(1000, 'left'); } catch {}
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll(); // sohbet bitti: odada hiçbir veri kalmaz
   }
+
+  async webSocketClose(ws) {
+    const s = await this.ctx.storage.get('s');
+    if (s && ws.deserializeAttachment()?.side) await this.end(ws, 'disconnect');
+    else { try { ws.close(1000); } catch {} }
+  }
+  async webSocketError(ws) { await this.webSocketClose(ws); }
 }

@@ -119,26 +119,42 @@
   const regionName = (() => { try { const d = new Intl.DisplayNames(['en'], { type: 'region' }); return (c) => d.of(c); } catch { return (c) => c; } })();
   const flagEmoji = (cc) => cc.toUpperCase().replace(/./g, (ch) => String.fromCodePoint(127397 + ch.charCodeAt(0)));
 
-  let ws, clientId, state = 'idle', retry = 0, cfg = { chatPoints: 5, bonusPoints: 20, bonusSeconds: 180 };
+  // ws = lobi bağlantısı (eşleştirme), room = o anki sohbet odası bağlantısı
+  let ws, room = null, pending = null, clientId, state = 'idle', retry = 0, cfg = { chatPoints: 5, bonusPoints: 20, bonusSeconds: 180 };
   let bonusInterval = null, matchStart = 0, typingTimer = null, lastTypingSent = 0, skipArmed = false, skipTimer = null;
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
 
   try { clientId = localStorage.getItem('strangr_id'); } catch {}
 
   function connect() {
-    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
     ws = new WebSocket(`${proto}://${location.host}/ws`);
     ws.onopen = () => { retry = 0; ws.send(JSON.stringify({ t: 'hello', id: clientId })); };
     ws.onmessage = (e) => handle(JSON.parse(e.data));
-    ws.onclose = () => {
-      if (state === 'chatting' || state === 'searching') { endChat(); sys('Connection lost. Reconnecting…'); state = 'ended'; }
-      setTimeout(connect, Math.min(1000 * 2 ** retry++, 10000));
-    };
+    // Lobi bağlantısı koparsa açık sohbet etkilenmez; arıyorsak yeniden bağlanınca aramaya devam edilir.
+    ws.onclose = () => setTimeout(connect, Math.min(1000 * 2 ** retry++, 10000));
   }
 
   function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
+  function sendRoom(obj) { if (room && room.readyState === 1) room.send(JSON.stringify(obj)); }
+
+  function openRoom(m) {
+    const r = new WebSocket(`${proto}://${location.host}/room/${m.room}`);
+    room = r;
+    r.onopen = () => r.send(JSON.stringify({ t: 'join', ticket: m.ticket }));
+    r.onmessage = (e) => { if (room === r) handle(JSON.parse(e.data)); };
+    r.onclose = () => { if (room === r && (state === 'chatting' || state === 'connecting')) partnerLeft('disconnect'); };
+  }
+  function closeRoom() { const r = room; room = null; if (r) try { r.close(); } catch {} }
+
+  function partnerLeft(reason) {
+    closeRoom(); endChat(); state = 'ended';
+    sys(reason === 'skip' ? 'Stranger skipped the chat.' : 'Stranger disconnected.');
+    setStatus('Chat ended'); $('skip').textContent = 'New';
+  }
 
   function handle(m) {
     switch (m.t) {
+      // ---- lobiden gelenler ----
       case 'welcome':
         clientId = m.id; try { localStorage.setItem('strangr_id', m.id); } catch {}
         cfg = m; setPoints(m.points, false); $('online').textContent = m.online.toLocaleString();
@@ -147,17 +163,17 @@
         if (state === 'searching') send({ t: 'find' });
         break;
       case 'online': $('online').textContent = m.n.toLocaleString(); break;
-      case 'searching': state = 'searching'; setStatus('Looking for a stranger…'); break;
-      case 'matched': onMatched(m); break;
+      case 'searching': if (state === 'searching') setStatus('Looking for a stranger…'); break;
+      case 'matched':
+        if (state !== 'searching') return;
+        state = 'connecting'; pending = m; setStatus('Connecting…'); openRoom(m); break;
+      // ---- odadan gelenler ----
+      case 'ready': if (state === 'connecting') onMatched({ ...pending, ...m }); break;
       case 'msg': $('typing').classList.remove('on'); bubble(m.text, 'them'); break;
       case 'typing':
         $('typing').classList.add('on'); clearTimeout(typingTimer);
         typingTimer = setTimeout(() => $('typing').classList.remove('on'), 2500); break;
-      case 'partner_left':
-        endChat(); state = 'ended';
-        sys(m.reason === 'skip' ? 'Stranger skipped the chat.' : 'Stranger disconnected.');
-        setStatus('Chat ended'); $('skip').textContent = 'New';
-        break;
+      case 'partner_left': if (state === 'chatting' || state === 'connecting') partnerLeft(m.reason); break;
       case 'points':
         setPoints(m.total, true);
         if (m.reason === 'bonus') {
@@ -225,25 +241,25 @@
   $('skip').onclick = () => {
     if (state === 'ended') return findNew();
     if (state === 'searching') return;
+    if (state === 'connecting') { sendRoom({ t: 'leave' }); closeRoom(); return findNew(); }
     if (!skipArmed) { // yanlışlıkla skip'i önlemek için iki tık
       skipArmed = true; $('skip').classList.add('confirm'); $('skip').textContent = 'Sure?';
       skipTimer = setTimeout(() => { resetSkip(); $('skip').textContent = 'Skip'; }, 2500);
       return;
     }
-    endChat(); send({ t: 'skip', next: true }); state = 'searching';
-    $('log').innerHTML = ''; $('bonus').hidden = true; $('skip').textContent = 'Skip'; setStatus('Looking for a stranger…');
+    sendRoom({ t: 'leave' }); closeRoom(); endChat(); findNew();
   };
 
   $('form').onsubmit = (e) => {
     e.preventDefault();
     const text = $('input').value.trim();
     if (!text || state !== 'chatting') return;
-    send({ t: 'msg', text }); bubble(text, 'me'); $('input').value = '';
+    sendRoom({ t: 'msg', text }); bubble(text, 'me'); $('input').value = '';
   };
 
   $('input').oninput = () => {
     const now = Date.now();
-    if (state === 'chatting' && now - lastTypingSent > 1500) { lastTypingSent = now; send({ t: 'typing' }); }
+    if (state === 'chatting' && now - lastTypingSent > 1500) { lastTypingSent = now; sendRoom({ t: 'typing' }); }
   };
 
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('chat').style.display === 'flex') $('skip').click(); });
