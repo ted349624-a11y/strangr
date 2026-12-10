@@ -13,5 +13,8 @@
   "dependencies": {
     "geoip-lite": "^1.4.10",
     "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "wrangler": "^4.173.1"
   }
 }

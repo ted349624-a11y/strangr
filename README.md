@@ -23,7 +23,16 @@ Kullanıcı kimliği tarayıcıda (localStorage) saklanır. Kayıt gerekmez.
 - Bayrak görselleri flagcdn.com'dan gelir. Yüklenmezse emoji bayrağa düşer.
 - Lokalde (localhost) ülke bilinmediği için 🌍 görünür.
 
-## Yayına alma
+## Cloudflare Workers ile yayına alma (önerilen)
+1. Cloudflare panelinde: Workers & Pages → Create → Import a repository → bu depoyu seç.
+2. Build command: boş bırak. Deploy command: `npx wrangler deploy` (varsayılan ayar). Deploy'a bas.
+3. Worker → Settings → Domains & Routes → Add → Custom domain → `claudes.dev`.
+
+Puan ayarları `wrangler.jsonc` içindeki `vars` bölümünde. Puanlar Durable Object içindeki SQLite'ta saklanıyor ve kalıcı.
+Ülke bilgisi Cloudflare'den otomatik geliyor.
+Yerelde test: `npx wrangler dev`
+
+## Node sunucusu ile yayına alma (alternatif)
 Kalıcı Node sunucusu ve WebSocket destekleyen bir yer gerekir: Railway, Render, Fly.io ya da bir VPS.
 Önüne Cloudflare koyarsanız bayraklar en doğru şekilde gelir.
 Çok sayıda kullanıcı için puanları JSON dosyası yerine Redis veya Postgres'e taşıyın.

@@ -128,7 +128,7 @@
 
   function connect() {
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-    ws = new WebSocket(`${proto}://${location.host}`);
+    ws = new WebSocket(`${proto}://${location.host}/ws`);
     ws.onopen = () => { retry = 0; ws.send(JSON.stringify({ t: 'hello', id: clientId })); };
     ws.onmessage = (e) => handle(JSON.parse(e.data));
     ws.onclose = () => {
