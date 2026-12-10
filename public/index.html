@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Strangr — talk to someone new</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%23c6f432'/><circle cx='24' cy='30' r='6' fill='%23101114'/><circle cx='40' cy='30' r='6' fill='%23101114'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #101114; --panel: #17191e; --line: #262932; --text: #f1f2f4; --muted: #8b90a0;
+    --accent: #c6f432; --accent-ink: #101114; --me: #c6f432; --them: #23262e; --gold: #ffcf4a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { font-family: 'Space Grotesk', system-ui, sans-serif; background: var(--bg); color: var(--text);
+    display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+  button { font: inherit; cursor: pointer; }
+
+  header { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--line); flex-shrink: 0; }
+  .logo { width: 34px; height: 34px; border-radius: 10px; background: var(--accent); display: grid; place-items: center; }
+  .logo span { display: flex; gap: 5px; } .logo i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent-ink); display: block; }
+  .brand { font-weight: 700; font-size: 19px; letter-spacing: -0.02em; }
+  .spacer { flex: 1; }
+  .online { color: var(--muted); font-size: 14px; display: flex; align-items: center; gap: 6px; }
+  .online::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 8px #3ddc84; }
+  .pts { display: flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line);
+    padding: 6px 12px; border-radius: 999px; font-weight: 600; font-variant-numeric: tabular-nums; position: relative; }
+  .pts .coin { width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffe58a, var(--gold) 60%, #c99a1a); }
+  .pts.bump { animation: bump .5s; }
+  @keyframes bump { 30% { transform: scale(1.15); border-color: var(--gold); } }
+
+  /* Landing */
+  #landing { flex: 1; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 32px 22px; gap: 22px; }
+  #landing h1 { font-size: clamp(36px, 8vw, 64px); line-height: 1; letter-spacing: -0.04em; font-weight: 700; }
+  #landing h1 em { font-style: normal; color: var(--accent); }
+  #landing p.lead { color: var(--muted); font-size: 17px; max-width: 460px; line-height: 1.5; }
+  .rules { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+  .rule { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px 18px; min-width: 160px; text-align: left; }
+  .rule b { font-size: 24px; color: var(--gold); display: block; }
+  .rule small { color: var(--muted); font-size: 13px; }
+  .cta { background: var(--accent); color: var(--accent-ink); border: none; border-radius: 16px; padding: 18px 44px; font-size: 19px; font-weight: 700;
+    box-shadow: 0 6px 0 #7c9a1c; transition: transform .08s, box-shadow .08s; }
+  .cta:active { transform: translateY(4px); box-shadow: 0 2px 0 #7c9a1c; }
+  .note { color: var(--muted); font-size: 12px; }
+
+  /* Chat */
+  #chat { flex: 1; display: none; flex-direction: column; min-height: 0; }
+  .status { padding: 12px 18px 10px; text-align: center; font-size: 15px; border-bottom: 1px solid var(--line); flex-shrink: 0; }
+  .status .flag { width: 22px; height: 16px; border-radius: 3px; vertical-align: -2px; margin: 0 4px; object-fit: cover; }
+  .bonus { margin-top: 10px; display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
+  .bar { flex: 1; height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--gold)); border-radius: 99px; transition: width .9s linear; }
+  .bonus.done { color: var(--gold); } .bonus.missed { opacity: .5; }
+  #log { flex: 1; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 8px; }
+  .msg { max-width: 78%; padding: 10px 14px; border-radius: 18px; line-height: 1.4; font-size: 16px; word-wrap: break-word; white-space: pre-wrap; animation: pop .15s ease-out; }
+  @keyframes pop { from { transform: scale(.94); opacity: 0; } }
+  .msg.me { align-self: flex-end; background: var(--me); color: var(--accent-ink); border-bottom-right-radius: 6px; }
+  .msg.them { align-self: flex-start; background: var(--them); border-bottom-left-radius: 6px; }
+  .sys { align-self: center; color: var(--muted); font-size: 13px; text-align: center; padding: 4px 0; }
+  .sys.reward { color: var(--gold); font-weight: 600; }
+  .typing { align-self: flex-start; color: var(--muted); font-size: 13px; padding-left: 4px; visibility: hidden; }
+  .typing.on { visibility: visible; }
+  .bar-in { display: flex; gap: 10px; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); flex-shrink: 0; }
+  .btn { border-radius: 14px; padding: 0 18px; height: 52px; font-weight: 700; font-size: 16px; border: 1px solid var(--line); background: var(--panel); color: var(--text); flex-shrink: 0; }
+  .btn.skip.confirm { background: #ff5a5f; border-color: #ff5a5f; color: #fff; }
+  .btn.send { background: var(--accent); color: var(--accent-ink); border: none; }
+  .btn:disabled { opacity: .4; cursor: default; }
+  #input { flex: 1; min-width: 0; height: 52px; border-radius: 14px; border: 1px solid var(--line); background: #0c0d10; color: var(--text);
+    padding: 0 16px; font: inherit; font-size: 16px; outline: none; }
+  #input:focus { border-color: var(--accent); }
+
+  .toast { position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--gold); color: #1d1600; font-weight: 700;
+    padding: 10px 18px; border-radius: 999px; box-shadow: 0 8px 30px rgba(0,0,0,.5); animation: toast 2.2s forwards; z-index: 10; white-space: nowrap; }
+  @keyframes toast { 0% { opacity: 0; transform: translate(-50%, 10px); } 12%, 80% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, 10px); } }
+  @media (max-width: 480px) { .online { display: none; } .btn { padding: 0 14px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><span><i></i><i></i></span></div>
+  <div class="brand">Strangr</div>
+  <div class="spacer"></div>
+  <div class="online"><span id="online">—</span> online</div>
+  <div class="pts" id="pts" title="Your points"><span class="coin"></span><span id="ptsVal">0</span></div>
+</header>
+
+<main id="landing">
+  <h1>Talk to <em>someone</em><br>new.</h1>
+  <p class="lead">One tap and you're matched with a random stranger somewhere in the world. Anonymous, text‑only, no sign‑up. Earn points for every good conversation.</p>
+  <div class="rules">
+    <div class="rule"><b id="rChat">+5</b><small>for every chat</small></div>
+    <div class="rule"><b id="rBonus">+20</b><small id="rBonusTxt">if you keep talking 3 min</small></div>
+  </div>
+  <button class="cta" id="start">Start chatting</button>
+  <p class="note">Be kind to the person on the other side. Links are removed automatically.</p>
+</main>
+
+<section id="chat">
+  <div class="status">
+    <div id="statusText">Looking for a stranger…</div>
+    <div class="bonus" id="bonus" hidden>
+      <span id="bonusLabel">+20 bonus</span>
+      <div class="bar"><i id="bonusBar"></i></div>
+      <span id="bonusTime">3:00</span>
+    </div>
+  </div>
+  <div id="log"></div>
+  <div class="typing" id="typing" style="padding: 0 18px 6px;">Stranger is typing…</div>
+  <form class="bar-in" id="form" autocomplete="off">
+    <button type="button" class="btn skip" id="skip">Skip</button>
+    <input id="input" placeholder="Say something…" maxlength="500" disabled>
+    <button type="submit" class="btn send" id="sendBtn" disabled>Send</button>
+  </form>
+</section>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const regionName = (() => { try { const d = new Intl.DisplayNames(['en'], { type: 'region' }); return (c) => d.of(c); } catch { return (c) => c; } })();
+  const flagEmoji = (cc) => cc.toUpperCase().replace(/./g, (ch) => String.fromCodePoint(127397 + ch.charCodeAt(0)));
+
+  let ws, clientId, state = 'idle', retry = 0, cfg = { chatPoints: 5, bonusPoints: 20, bonusSeconds: 180 };
+  let bonusInterval = null, matchStart = 0, typingTimer = null, lastTypingSent = 0, skipArmed = false, skipTimer = null;
+
+  try { clientId = localStorage.getItem('strangr_id'); } catch {}
+
+  function connect() {
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    ws = new WebSocket(`${proto}://${location.host}`);
+    ws.onopen = () => { retry = 0; ws.send(JSON.stringify({ t: 'hello', id: clientId })); };
+    ws.onmessage = (e) => handle(JSON.parse(e.data));
+    ws.onclose = () => {
+      if (state === 'chatting' || state === 'searching') { endChat(); sys('Connection lost. Reconnecting…'); state = 'ended'; }
+      setTimeout(connect, Math.min(1000 * 2 ** retry++, 10000));
+    };
+  }
+
+  function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
+
+  function handle(m) {
+    switch (m.t) {
+      case 'welcome':
+        clientId = m.id; try { localStorage.setItem('strangr_id', m.id); } catch {}
+        cfg = m; setPoints(m.points, false); $('online').textContent = m.online.toLocaleString();
+        $('rChat').textContent = '+' + m.chatPoints; $('rBonus').textContent = '+' + m.bonusPoints;
+        $('rBonusTxt').textContent = 'if you keep talking ' + fmtDur(m.bonusSeconds);
+        if (state === 'searching') send({ t: 'find' });
+        break;
+      case 'online': $('online').textContent = m.n.toLocaleString(); break;
+      case 'searching': state = 'searching'; setStatus('Looking for a stranger…'); break;
+      case 'matched': onMatched(m); break;
+      case 'msg': $('typing').classList.remove('on'); bubble(m.text, 'them'); break;
+      case 'typing':
+        $('typing').classList.add('on'); clearTimeout(typingTimer);
+        typingTimer = setTimeout(() => $('typing').classList.remove('on'), 2500); break;
+      case 'partner_left':
+        endChat(); state = 'ended';
+        sys(m.reason === 'skip' ? 'Stranger skipped the chat.' : 'Stranger disconnected.');
+        setStatus('Chat ended'); $('skip').textContent = 'New';
+        break;
+      case 'points':
+        setPoints(m.total, true);
+        if (m.reason === 'bonus') {
+          toast(`+${m.delta} bonus 🔥`); sys(`+${m.delta} points — time bonus unlocked`, true);
+          $('bonus').classList.add('done'); $('bonusLabel').textContent = `+${m.delta} earned`; $('bonusTime').textContent = '✓';
+          clearInterval(bonusInterval);
+        } else { toast(`+${m.delta} points`); sys(`+${m.delta} points for this chat`, true); }
+        break;
+      case 'bonus_missed':
+        $('bonus').classList.add('missed'); $('bonusLabel').textContent = 'No messages — no bonus'; clearInterval(bonusInterval); break;
+      case 'error': sys(m.text); break;
+    }
+  }
+
+  function onMatched(m) {
+    state = 'chatting'; $('log').innerHTML = ''; resetSkip(); $('skip').textContent = 'Skip';
+    const cc = m.country;
+    if (cc) {
+      const name = regionName(cc);
+      $('statusText').innerHTML = '';
+      $('statusText').append('Connected to a stranger in ');
+      const img = new Image(); img.className = 'flag'; img.alt = flagEmoji(cc);
+      img.src = `https://flagcdn.com/w40/${cc.toLowerCase()}.png`;
+      img.onerror = () => img.replaceWith(document.createTextNode(' ' + flagEmoji(cc) + ' '));
+      $('statusText').append(img, name + '! Say hi 👋');
+    } else setStatus('Connected to a stranger 🌍 Say hi 👋');
+    $('input').disabled = false; $('sendBtn').disabled = false; $('input').focus();
+    // bonus sayacı
+    matchStart = Date.now(); $('bonus').hidden = false; $('bonus').className = 'bonus';
+    $('bonusLabel').textContent = `+${m.bonusPoints} bonus`; $('bonusBar').style.width = '0';
+    clearInterval(bonusInterval);
+    const tick = () => {
+      const el = (Date.now() - matchStart) / 1000, left = Math.max(0, m.bonusSeconds - el);
+      $('bonusBar').style.width = Math.min(100, (el / m.bonusSeconds) * 100) + '%';
+      $('bonusTime').textContent = fmtClock(left);
+      if (left <= 0) clearInterval(bonusInterval);
+    };
+    tick(); bonusInterval = setInterval(tick, 1000);
+  }
+
+  function endChat() {
+    clearInterval(bonusInterval); $('typing').classList.remove('on');
+    $('input').disabled = true; $('sendBtn').disabled = true; resetSkip();
+  }
+
+  function findNew() {
+    state = 'searching'; $('log').innerHTML = ''; $('bonus').hidden = true; $('skip').textContent = 'Skip'; resetSkip();
+    setStatus('Looking for a stranger…'); send({ t: 'find' });
+  }
+
+  // UI yardımcıları
+  function setStatus(t) { $('statusText').textContent = t; }
+  function bubble(text, who) { const d = document.createElement('div'); d.className = 'msg ' + who; d.textContent = text; $('log').appendChild(d); scroll(); }
+  function sys(text, reward) { const d = document.createElement('div'); d.className = 'sys' + (reward ? ' reward' : ''); d.textContent = text; $('log').appendChild(d); scroll(); }
+  function scroll() { $('log').scrollTop = $('log').scrollHeight; }
+  function setPoints(n, anim) { $('ptsVal').textContent = n.toLocaleString(); if (anim) { const p = $('pts'); p.classList.remove('bump'); void p.offsetWidth; p.classList.add('bump'); } }
+  function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2300); }
+  function fmtClock(s) { s = Math.ceil(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+  function fmtDur(s) { return s % 60 === 0 ? (s / 60) + ' min' : s + ' sec'; }
+  function resetSkip() { skipArmed = false; clearTimeout(skipTimer); $('skip').classList.remove('confirm'); }
+
+  // Olaylar
+  $('start').onclick = () => { $('landing').style.display = 'none'; $('chat').style.display = 'flex'; findNew(); };
+
+  $('skip').onclick = () => {
+    if (state === 'ended') return findNew();
+    if (state === 'searching') return;
+    if (!skipArmed) { // yanlışlıkla skip'i önlemek için iki tık
+      skipArmed = true; $('skip').classList.add('confirm'); $('skip').textContent = 'Sure?';
+      skipTimer = setTimeout(() => { resetSkip(); $('skip').textContent = 'Skip'; }, 2500);
+      return;
+    }
+    endChat(); send({ t: 'skip', next: true }); state = 'searching';
+    $('log').innerHTML = ''; $('bonus').hidden = true; $('skip').textContent = 'Skip'; setStatus('Looking for a stranger…');
+  };
+
+  $('form').onsubmit = (e) => {
+    e.preventDefault();
+    const text = $('input').value.trim();
+    if (!text || state !== 'chatting') return;
+    send({ t: 'msg', text }); bubble(text, 'me'); $('input').value = '';
+  };
+
+  $('input').oninput = () => {
+    const now = Date.now();
+    if (state === 'chatting' && now - lastTypingSent > 1500) { lastTypingSent = now; send({ t: 'typing' }); }
+  };
+
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('chat').style.display === 'flex') $('skip').click(); });
+
+  connect();
+})();
+</script>
+</body>
+</html>
