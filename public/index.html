@@ -27,7 +27,9 @@
   .logo span { display: flex; gap: 5px; } .logo i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent-ink); display: block; }
   .brand { font-weight: 700; font-size: 19px; letter-spacing: -0.02em; }
   .spacer { flex: 1; }
-  .online { color: var(--muted); font-size: 14px; display: flex; align-items: center; gap: 6px; }
+  .online { display: flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line); padding: 6px 12px; border-radius: 999px;
+    font-size: 14px; color: var(--muted); white-space: nowrap; }
+  .online b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
   .online::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 8px #3ddc84; }
   .pts { display: flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line);
     padding: 6px 12px; border-radius: 999px; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -142,7 +144,8 @@
   .ts { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 20; }
   .ts-inline { min-height: 65px; display: flex; justify-content: center; transition: opacity .3s; }
   .ts-inline.fade { opacity: 0; }
-  @media (max-width: 480px) { .online { display: none; } .btn { padding: 0 14px; } .how { grid-template-columns: 1fr; } .how div { display: flex; gap: 12px; text-align: left; align-items: center; } .how b { margin: 0; } }
+  @media (max-width: 480px) { header { gap: 8px; padding: 12px 14px; } .online, .pts { padding: 5px 10px; font-size: 13px; } .icon-btn .lbl { display: none; } .icon-btn { padding: 0 10px; } .btn { padding: 0 14px; } .how { grid-template-columns: 1fr; } .how div { display: flex; gap: 12px; text-align: left; align-items: center; } .how b { margin: 0; } }
+  @media (max-width: 360px) { .brand { display: none; } }
 </style>
 </head>
 <body>
@@ -150,9 +153,9 @@
   <div class="logo"><span><i></i><i></i></span></div>
   <div class="brand">Claudes</div>
   <div class="spacer"></div>
-  <div class="online"><span id="online">—</span> online</div>
+  <div class="online" title="People online right now"><b id="online">—</b> online</div>
   <div class="pts" id="pts" title="Your points"><span class="coin"></span><span id="ptsVal">0</span></div>
-  <button class="icon-btn" id="profileBtn" title="Edit your profile" hidden>Profile</button>
+  <button class="icon-btn" id="profileBtn" title="Edit your profile" aria-label="Edit your profile" hidden><span aria-hidden="true">👤</span><span class="lbl"> Profile</span></button>
 </header>
 
 <!-- ================= Ana sayfa ================= -->
