@@ -55,6 +55,10 @@
   .link-btn { background: none; border: none; color: var(--muted); text-decoration: underline; font-size: 14px; }
   .note { color: var(--muted); font-size: 12px; line-height: 1.5; max-width: 460px; }
   .note.warn { color: #ff8a8a; }
+  .x-follow { display: inline-flex; align-items: center; gap: 8px; background: #f1f2f4; color: #0f1419; border-radius: 999px; padding: 10px 18px;
+    font-weight: 700; font-size: 15px; text-decoration: none; }
+  .x-follow .x-mark { font-size: 18px; line-height: 1; }
+  .x-support { display: flex; flex-direction: column; align-items: center; gap: 8px; }
   .disclaimer { color: #6b7080; font-size: 11px; max-width: 420px; line-height: 1.5; }
 
   /* ---------- Setup ---------- */
@@ -108,6 +112,8 @@
   .card a { color: var(--blue); text-decoration: none; font-size: 14px; word-break: break-all; }
   .card .tags { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; color: var(--muted); align-items: center; }
   .card .tags span { border: 1px solid var(--line); border-radius: 999px; padding: 3px 9px; color: var(--text); }
+  .card.x { align-items: flex-start; }
+  .card.x a.x-follow { padding: 7px 14px; font-size: 14px; margin-top: 2px; color: #0f1419; word-break: normal; }
   .card.contact { border-color: #2f6b45; background: #12201a; }
   .card.contact .val { font-size: 17px; font-weight: 700; word-break: break-all; user-select: all; }
   .card.contact button { align-self: flex-start; background: #3ddc84; color: #08210f; border: none; border-radius: 8px; padding: 6px 12px; font-weight: 700; font-size: 13px; }
@@ -163,6 +169,10 @@
   <div id="tsLanding" class="ts-inline"></div>
   <p class="note" id="verify" hidden></p>
   <div class="pills"><span><b id="rChat">+5</b> points per chat</span><span><b id="rBonus">+20</b> <span id="rBonusTxt">after 3 min</span></span></div>
+  <div class="x-support">
+    <a class="x-follow" href="https://x.com/claudesdev" target="_blank" rel="noopener noreferrer"><span class="x-mark" aria-hidden="true">𝕏</span> Follow @claudesdev</a>
+    <p class="note">Claudes is free and built by a tiny team. Following us on X is the easiest way to support it and hear about new features first.</p>
+  </div>
   <p class="note">Be kind. Links in chat are removed automatically. Your profile is saved only on this device.</p>
   <p class="disclaimer">Claudes is an independent community for people who build with Claude. It is not affiliated with, endorsed by, or sponsored by Anthropic.</p>
 </main>
@@ -268,7 +278,7 @@
 
   // ws = lobi bağlantısı (eşleştirme), room = o anki sohbet odası bağlantısı
   let ws, room = null, pending = null, partner = null, clientId, state = 'idle', retry = 0, cfg = { chatPoints: 5, bonusPoints: 20, bonusSeconds: 180 };
-  let bonusInterval = null, matchStart = 0, typingTimer = null, lastTypingSent = 0, skipArmed = false, skipTimer = null, connectState = 'none';
+  let chatsDone = 0, bonusInterval = null, matchStart = 0, typingTimer = null, lastTypingSent = 0, skipArmed = false, skipTimer = null, connectState = 'none';
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
 
   try { clientId = localStorage.getItem('strangr_id'); } catch {}
@@ -341,6 +351,7 @@
     closeRoom(); endChat(); state = 'ended';
     sys(reason === 'skip' ? 'They skipped the chat.' : 'They disconnected.');
     setStatus('Chat ended'); $('skip').textContent = 'Next';
+    chatsDone++; xCard();
   }
 
   function handle(m) {
@@ -443,6 +454,21 @@
     $('log').append(card); scroll();
   }
 
+  // X hatırlatması: oturum başına bir kez, ilk sohbet bittikten sonra
+  const X_URL = 'https://x.com/claudesdev';
+  let xShown = false;
+  try { xShown = sessionStorage.getItem('claudes_x') === '1'; } catch {}
+  function xCard() {
+    if (xShown) return;
+    xShown = true; try { sessionStorage.setItem('claudes_x', '1'); } catch {}
+    const card = el('div', 'card x');
+    card.append(el('div', 'kicker', '💚 Enjoying Claudes?'), el('div', 'one', 'Support us by following @claudesdev on X. It helps more builders find the site.'));
+    const a = el('a', 'x-follow'); a.href = X_URL; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    a.append(el('span', 'x-mark', '𝕏'), ' Follow @claudesdev');
+    card.append(a);
+    $('log').append(card); scroll();
+  }
+
   function contactCard(contact) {
     const card = el('div', 'card contact');
     card.append(el('div', 'kicker', '✅ You are connected'), el('div', 'val', contact));
@@ -470,6 +496,7 @@
     state = 'searching'; partner = null; $('log').innerHTML = ''; $('bonus').hidden = true; $('connectRow').hidden = true;
     $('skip').textContent = 'Skip'; resetSkip();
     setStatus('Finding someone for you…'); send({ t: 'find', profile: publicProfile() });
+    if (chatsDone > 0) xCard(); // arama sırasında boş ekranda göster
   }
 
   function leaveChat() {
@@ -560,7 +587,7 @@
       skipTimer = setTimeout(() => { resetSkip(); $('skip').textContent = 'Skip'; }, 2500);
       return;
     }
-    sendRoom({ t: 'leave' }); closeRoom(); endChat(); findNew();
+    sendRoom({ t: 'leave' }); closeRoom(); endChat(); chatsDone++; findNew();
   };
 
   $('form').onsubmit = (e) => {
