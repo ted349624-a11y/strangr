@@ -472,6 +472,7 @@
       const a = $('open_' + st.id), b = $('claim_' + st.id);
       a.href = taskUrl(st.id);
       a.onclick = () => {
+        openedTasks.add(st.id);
         send({ t: 'ob_open', task: st.id }); $('err_' + st.id).textContent = '';
         let left = Math.ceil(xcfg.minTaskMs / 1000); clearInterval(b._t);
         b.disabled = true; b.textContent = `Checking… ${left}`;
@@ -481,6 +482,8 @@
       b.onclick = () => obSend(st.id, b, { t: 'ob_claim', task: st.id });
     }
   }
+  // Açılmış görevler: bağlantı koparken gönderilemediyse yeniden bağlanınca tekrar bildirilir
+  const openedTasks = new Set();
   // Görev isteklerini gönderir; bağlantı yoksa ya da cevap gelmezse kullanıcıya söyler (sessizce hiçbir şey olmaması yerine).
   let obPending = null;
   function obSend(field, btn, msg) {
@@ -661,6 +664,7 @@ Get matched 1:1 with people building with Claude 👉 claudes.dev
         verifyMsg('');
         cfg = m; setPoints(m.points, false); $('online').textContent = m.online.toLocaleString();
         member = m.member; myRank = m.rank; if (m.x) xcfg = m.x; welcomed = true; refreshLanding();
+        for (const t of openedTasks) send({ t: 'ob_open', task: t });
         if (gating) {
           gating = false; $('gateBox').hidden = true;
           if (member?.done) show('landing'); else openOnboard();

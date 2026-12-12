@@ -173,6 +173,9 @@ export class Lobby extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS members (
       k TEXT PRIMARY KEY, x TEXT NOT NULL, xl TEXT NOT NULL UNIQUE, tasks INTEGER NOT NULL DEFAULT 0,
       wallet TEXT UNIQUE, num INTEGER UNIQUE, created INTEGER, joined INTEGER)`);
+    // Görevin X'te açıldığı an. Bağlantıya değil kullanıcıya bağlı: telefonda X uygulamasına geçince
+    // bağlantı kopsa da kaybolmaz. Görevler bitince silinir.
+    this.sql.exec('CREATE TABLE IF NOT EXISTS task_opened (k TEXT NOT NULL, task TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (k, task))');
     this.cfg = config(env);
     this.xHandle = env.X_HANDLE || 'claudesdev';
     this.minTaskMs = Number(env.MIN_TASK_MS) >= 0 && env.MIN_TASK_MS !== undefined && env.MIN_TASK_MS !== '' ? Number(env.MIN_TASK_MS) : MIN_TASK_MS;
@@ -237,8 +240,8 @@ export class Lobby extends DurableObject {
     const bit = 1 << i;
     if (m.tasks & bit) return this.sendOb(user);
     if ((m.tasks & (bit - 1)) !== bit - 1) return this.obErr(user, task, 'Finish the previous task first.');
-    const opened = user.opened[task];
-    if (!opened || Date.now() - opened < this.minTaskMs) return this.obErr(user, task, 'Open the post on X and complete the task first.');
+    const opened = this.sql.exec('SELECT ts FROM task_opened WHERE k = ? AND task = ?', user.key, task).toArray()[0]?.ts;
+    if (!opened || Date.now() - opened < this.minTaskMs) return this.obErr(user, task, opened ? 'Almost there. Tap again in a few seconds.' : 'Tap "Open post on X" first, then come back and tap this again.');
     this.sql.exec('UPDATE members SET tasks = tasks | ? WHERE k = ?', bit, user.key);
     this.sql.exec('INSERT INTO points (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = v + excluded.v', user.key, TASK_POINTS);
     send(user.ws, { t: 'points', total: this.getPoints(user.key), delta: TASK_POINTS, reason: 'task' });
@@ -255,6 +258,7 @@ export class Lobby extends DurableObject {
     if (this.sql.exec('SELECT 1 FROM members WHERE wallet = ?', w).toArray().length) return this.obErr(user, 'wallet', 'That wallet is already registered.');
     const num = this.sql.exec('SELECT COALESCE(MAX(num), 0) + 1 AS n FROM members').toArray()[0].n;
     this.sql.exec('UPDATE members SET wallet = ?, num = ?, joined = ? WHERE k = ?', w, num, Date.now(), user.key);
+    this.sql.exec('DELETE FROM task_opened WHERE k = ?', user.key);
     this.sendOb(user);
   }
 
@@ -264,7 +268,7 @@ export class Lobby extends DurableObject {
     server.accept();
     let country = request.headers.get('X-Claudes-CC') || null;
     if (country === 'XX' || country === 'T1') country = null; // bilinmiyor / Tor
-    const user = { ws: server, ip: request.headers.get('X-Claudes-IP') || '', country, clientId: null, key: null, lastPartner: null, matching: false, opened: {} };
+    const user = { ws: server, ip: request.headers.get('X-Claudes-IP') || '', country, clientId: null, key: null, lastPartner: null, matching: false };
 
     // Hata sessizce yutulmasın: kullanıcıya haber ver (ayrıntı loglanmaz, loglar kapalı)
     server.addEventListener('message', (e) => this.onMessage(user, e.data).catch(() => send(server, { t: 'error', text: 'Something went wrong. Please try again.' })));
@@ -294,7 +298,11 @@ export class Lobby extends DurableObject {
 
     // erişim görevleri
     if (m.t === 'ob_user') return this.obUser(user, m.x);
-    if (m.t === 'ob_open') { if (TASKS.includes(m.task)) user.opened[m.task] = Date.now(); return; }
+    if (m.t === 'ob_open') {
+      // ilk açılış zamanı korunur (tekrar açmak süreyi sıfırlamaz)
+      if (TASKS.includes(m.task)) this.sql.exec('INSERT OR IGNORE INTO task_opened (k, task, ts) VALUES (?, ?, ?)', user.key, m.task, Date.now());
+      return;
+    }
     if (m.t === 'ob_claim') return this.obClaim(user, m.task);
     if (m.t === 'ob_wallet') return this.obWallet(user, m.wallet);
     if (m.t === 'rank') return send(user.ws, { t: 'rank', rank: this.rank(user.key) });
