@@ -21,7 +21,9 @@
     "CHAT_POINTS": "5",
     "BONUS_POINTS": "20",
     "BONUS_SECONDS": "180",
-    "BLOCK_SAME_IP": "true"
+    "BLOCK_SAME_IP": "true",
+    "X_HANDLE": "claudesdev",
+    "X_POST_ID": ""
   },
   "observability": { "enabled": false, "logs": { "enabled": false } }
 }

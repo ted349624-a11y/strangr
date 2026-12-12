@@ -2,6 +2,15 @@
 
 Cloudflare Workers üzerinde çalışır: https://claudes.dev
 
+## Erken erişim (X görevleri)
+Sohbete girmeden önce: X kullanıcı adı → son gönderiyi beğen → RT → yorum (yorum metni kullanıcıya ait) → Solana cüzdan adresi.
+- Her görev **25 puan** (toplam 75). Görevler sırayla, kart destesi gibi tek tek gelir.
+- X'in ücretsiz API'si beğeni/RT/yorumu doğrulamadığı için **güven sistemi** kullanılır: görev X'te açıldıktan sonra en az 8 sn geçmeden onaylanamaz.
+- Bitince **erken üye kartı** (#0001 gibi sıra numarası) gösterilir; X'te paylaşılabilir.
+- **Liderlik tablosu:** `/api/leaderboard`, ilk 25 (sadece X kullanıcı adı, erken üye no ve puan; cüzdan asla gösterilmez).
+- Gönderi linki: `wrangler.jsonc` → `X_POST_ID` (gönderi URL'sindeki sayı). Boşsa görevler `x.com/claudesdev` profiline yönlendirir.
+- X kullanıcı adı ve cüzdan adresi benzersizdir (aynısı iki kez kaydedilemez). Kullanıcı adı doğrulanmaz (X ile giriş yok).
+
 ## Özellikler
 - **Rol ve etiketlerle eşleşme:** 🛠️ proje yapıyorum / 🤝 katılmak istiyorum / 👀 keşfediyorum + en fazla 3 etiket.
   Proje sahibi ↔ katılmak isteyen ve ortak etiketler öncelikli; en fazla 6 saniye daha iyi eşleşme beklenir.
@@ -32,7 +41,7 @@ Cloudflare Workers üzerinde çalışır: https://claudes.dev
 - Ek olarak Cloudflare panelinden **Bot Fight Mode** açılabilir.
 
 ## Gizlilik: neler saklanıyor?
-- **Saklanan tek şey puanlar.** Lobby'nin SQLite'ında, anonim kimliğin SHA-256 özeti ile toplam puan.
+- **Saklananlar:** puanlar, X kullanıcı adı, görev durumu, Solana cüzdan adresi ve erken üye numarası (Lobby'nin SQLite'ında, anonim kimliğin SHA-256 özeti ile).
 - **Mesajlar** yalnızca karşı tarafa iletilir, hiçbir yere yazılmaz.
 - **IP ve ülke** sadece bağlantı açıkken bellekte durur.
 - **Workers logları kapalı.**

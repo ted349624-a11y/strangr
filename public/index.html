@@ -94,6 +94,67 @@
   .actions { display: flex; gap: 12px; align-items: center; }
   .actions .cta { flex: 1; padding: 16px; font-size: 17px; }
 
+
+  /* ---------- Erişim görevleri (kart destesi) ---------- */
+  #onboard, #leaders { display: none; padding: 22px 18px 40px; }
+  .ob-wrap { max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+  .ob-head h2 { font-size: 26px; letter-spacing: -0.03em; }
+  .ob-head p { color: var(--muted); font-size: 14px; margin-top: 6px; line-height: 1.45; }
+  .ob-progress { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
+  .ob-progress .track { flex: 1; height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; }
+  .ob-progress .track i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 99px; transition: width .4s; }
+  .deck { position: relative; height: 330px; margin-bottom: 26px; }
+  .tcard { position: absolute; inset: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 22px 20px;
+    display: flex; flex-direction: column; gap: 12px; transition: transform .45s cubic-bezier(.2,.8,.2,1), opacity .45s; transform-origin: 50% 100%; }
+  .tcard[data-pos="0"] { z-index: 3; }
+  .tcard[data-pos="1"] { z-index: 2; transform: translateY(12px) scale(.94); opacity: .75; pointer-events: none; }
+  .tcard[data-pos="2"] { z-index: 1; transform: translateY(24px) scale(.88); opacity: .45; pointer-events: none; }
+  .tcard[data-pos="far"] { z-index: 0; transform: translateY(24px) scale(.88); opacity: 0; pointer-events: none; }
+  .tcard[data-pos="gone"] { z-index: 4; transform: translateY(-60px) rotate(-4deg) scale(.96); opacity: 0; pointer-events: none; }
+  .tcard[data-pos="1"] > *, .tcard[data-pos="2"] > * { visibility: hidden; }
+  .tcard .kick { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .tcard .kick b { color: var(--gold); }
+  .tcard .ico { width: 52px; height: 52px; border-radius: 16px; background: #0c0d10; border: 1px solid var(--line); display: grid; place-items: center; font-size: 24px; }
+  .tcard h3 { font-size: 22px; letter-spacing: -0.02em; }
+  .tcard p { color: var(--muted); font-size: 14px; line-height: 1.45; }
+  .tcard .grow { flex: 1; }
+  .tcard .row { display: flex; gap: 10px; }
+  .tcard .row > * { flex: 1; }
+  .pbtn { height: 50px; border-radius: 14px; border: none; font-weight: 700; font-size: 16px; display: grid; place-items: center; text-decoration: none; }
+  .pbtn.primary { background: var(--accent); color: var(--accent-ink); }
+  .pbtn.x { background: #f1f2f4; color: #0f1419; }
+  .pbtn.ghost { background: var(--panel2); color: var(--text); border: 1px solid var(--line); }
+  .pbtn:disabled { opacity: .45; cursor: default; }
+  .tcard .err { color: #ff8a8a; font-size: 13px; min-height: 18px; }
+  .at-input { display: flex; align-items: center; height: 52px; border-radius: 14px; border: 1px solid var(--line); background: #0c0d10; padding: 0 14px; gap: 4px; }
+  .at-input:focus-within { border-color: var(--accent); }
+  .at-input span { color: var(--muted); font-size: 17px; }
+  .at-input input { flex: 1; min-width: 0; background: none; border: none; outline: none; color: var(--text); font-size: 17px; }
+  .done-mark { color: #3ddc84; font-weight: 700; }
+  /* Erken üye kartı */
+  .early { position: relative; border-radius: 24px; padding: 22px; background: #c6f432; color: #101114; overflow: hidden; aspect-ratio: 1.58 / 1;
+    display: flex; flex-direction: column; animation: reveal .7s cubic-bezier(.2,.8,.2,1); }
+  @keyframes reveal { from { transform: translateY(30px) rotateX(25deg) scale(.9); opacity: 0; } }
+  .early::after { content: ''; position: absolute; right: -60px; bottom: -80px; width: 240px; height: 240px; border-radius: 50%; border: 34px solid rgba(16,17,20,.07); }
+  .early .top { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 16px; }
+  .early .top .lg { width: 26px; height: 26px; border-radius: 8px; background: #101114; display: grid; place-items: center; }
+  .early .top .lg span { display: flex; gap: 4px; } .early .top .lg i { width: 5px; height: 5px; border-radius: 50%; background: #c6f432; display: block; }
+  .early .tag { margin-left: auto; font-size: 11px; letter-spacing: .12em; border: 1.5px solid #101114; border-radius: 99px; padding: 3px 9px; }
+  .early .num { font-size: clamp(46px, 15vw, 64px); font-weight: 800; letter-spacing: -0.04em; line-height: 1; margin-top: auto; font-variant-numeric: tabular-nums; }
+  .early .who { font-size: 18px; font-weight: 700; margin-top: 4px; }
+  .early .meta { display: flex; gap: 16px; font-size: 13px; margin-top: 10px; opacity: .8; position: relative; z-index: 1; }
+  /* Liderlik tablosu */
+  .lb { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  .lb .r { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--line); font-size: 15px; }
+  .lb .r:first-child { border-top: none; }
+  .lb .r.me { background: #1b2110; }
+  .lb .rk { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; background: var(--panel2); color: var(--muted); flex-shrink: 0; }
+  .lb .r:nth-child(1) .rk { background: #ffcf4a; color: #2b1d00; } .lb .r:nth-child(2) .rk { background: #d5d9e2; color: #1d2026; } .lb .r:nth-child(3) .rk { background: #e0a370; color: #2c1606; }
+  .lb .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .lb .nm small { color: var(--muted); font-weight: 400; margin-left: 6px; }
+  .lb .pv { color: var(--gold); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .lb-empty { color: var(--muted); text-align: center; padding: 30px 10px; font-size: 14px; }
+
   /* ---------- Chat ---------- */
   #chat { display: none; flex-direction: column; }
   .status { padding: 12px 18px 10px; text-align: center; font-size: 15px; border-bottom: 1px solid var(--line); flex-shrink: 0; }
@@ -150,7 +211,7 @@
   .ts { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 20; }
   .ts-inline { min-height: 65px; display: flex; justify-content: center; transition: opacity .3s; }
   .ts-inline.fade { opacity: 0; }
-  @media (max-width: 480px) { header { gap: 8px; padding: 12px 14px; } .online, .pts { padding: 5px 10px; font-size: 13px; } .icon-btn .lbl { display: none; } .icon-btn { padding: 0 10px; } .btn { padding: 0 14px; } .how { grid-template-columns: 1fr; } .how div { display: flex; gap: 12px; text-align: left; align-items: center; } .how b { margin: 0; } }
+  @media (max-width: 480px) { .brand { display: none; } header { gap: 8px; padding: 12px 14px; } .online, .pts { padding: 5px 10px; font-size: 13px; } .icon-btn .lbl { display: none; } .icon-btn { padding: 0 10px; } .btn { padding: 0 14px; } .how { grid-template-columns: 1fr; } .how div { display: flex; gap: 12px; text-align: left; align-items: center; } .how b { margin: 0; } }
   @media (max-width: 360px) { .brand { display: none; } }
 </style>
 </head>
@@ -161,6 +222,7 @@
   <div class="spacer"></div>
   <div class="online" title="People online right now"><b id="online">—</b> online</div>
   <div class="pts" id="pts" title="Your points"><span class="coin"></span><span id="ptsVal">0</span></div>
+  <button class="icon-btn" id="lbBtn" title="Leaderboard" aria-label="Leaderboard"><span aria-hidden="true">🏆</span><span class="lbl"> Top 25</span></button>
   <button class="icon-btn" id="profileBtn" title="Edit your profile" aria-label="Edit your profile" hidden><span aria-hidden="true">👤</span><span class="lbl"> Profile</span></button>
 </header>
 
@@ -174,6 +236,8 @@
     <div><b>🤝</b><span><strong>Connect</strong>Swap contacts only if you both want to</span></div>
   </div>
   <button class="cta" id="start">Get started</button>
+  <p class="note" id="earlyNote">🔓 Early access: complete 3 quick tasks on X to get in and earn <b style="color:var(--gold)">75 points</b>.</p>
+  <button class="link-btn" id="myCard" hidden>My early member card</button>
   <button class="link-btn" id="editProfile" hidden>Edit my profile</button>
   <div id="tsLanding" class="ts-inline"></div>
   <p class="note" id="verify" hidden></p>
@@ -182,7 +246,7 @@
     <a class="x-follow" href="https://x.com/claudesdev" target="_blank" rel="noopener noreferrer"><span class="x-mark" aria-hidden="true">𝕏</span> Follow @claudesdev</a>
     <p class="note">Claudes is free and built by a tiny team. Following us on X is the easiest way to support it and hear about new features first.</p>
   </div>
-  <p class="note">Be kind. Links in chat are removed automatically. Your profile is saved only on this device.</p>
+  <p class="note">Be kind. Links in chat are removed automatically. Messages are never stored. Your chat profile stays on this device; we store your X username, wallet address and points to run early access and the leaderboard.</p>
   <p class="disclaimer">Claudes is an independent community for people who build with Claude. It is not affiliated with, endorsed by, or sponsored by Anthropic.</p>
 </main>
 
@@ -229,6 +293,34 @@
       <button type="submit" class="cta" id="setupGo">Find a match</button>
     </div>
   </form>
+</section>
+
+
+<!-- ================= Erişim görevleri ================= -->
+<section id="onboard" class="screen">
+  <div class="ob-wrap">
+    <div class="ob-head" id="obHead">
+      <h2>Get early access</h2>
+      <p>Complete a few quick tasks on X to unlock Claudes. Each task gives you <b style="color:var(--gold)">+25 points</b> on the leaderboard.</p>
+    </div>
+    <div class="ob-progress" id="obProg"><span id="obStep">Step 1 of 5</span><div class="track"><i id="obBar"></i></div></div>
+    <div class="deck" id="deck"></div>
+    <div id="earlyWrap" hidden></div>
+    <p class="note">We can't see your X activity, so tasks work on trust. Your wallet address is never shown publicly.</p>
+  </div>
+</section>
+
+<!-- ================= Liderlik tablosu ================= -->
+<section id="leaders" class="screen">
+  <div class="ob-wrap">
+    <div class="ob-head"><h2>🏆 Leaderboard</h2><p>Top 25 early members by points. Earn more by completing tasks and chatting.</p></div>
+    <div id="myRank" class="note" hidden></div>
+    <div class="lb" id="lbList"><div class="lb-empty">Loading…</div></div>
+    <div class="row" style="display:flex;gap:10px">
+      <button class="pbtn ghost" id="lbBack" style="flex:1">Back</button>
+      <button class="pbtn primary" id="lbGo" style="flex:1">Start matching</button>
+    </div>
+  </div>
 </section>
 
 <div id="ts" class="ts"></div>
@@ -294,12 +386,162 @@
 
   // ---- Ekranlar ----
   function show(name) {
-    for (const id of ['landing', 'setup', 'chat']) $(id).style.display = id === name ? (id === 'chat' ? 'flex' : (id === 'landing' ? 'flex' : 'block')) : 'none';
-    $('profileBtn').hidden = !profile || name === 'setup';
+    const disp = { landing: 'flex', setup: 'block', chat: 'flex', onboard: 'block', leaders: 'block' };
+    for (const id of Object.keys(disp)) $(id).style.display = id === name ? disp[id] : 'none';
+    $('profileBtn').hidden = !profile || !member?.done || name === 'setup' || name === 'onboard';
+    $('lbBtn').hidden = name === 'chat' || name === 'leaders';
+    $(name).scrollTop = 0;
   }
   function refreshLanding() {
-    $('start').textContent = profile ? 'Start matching' : 'Get started';
-    $('editProfile').hidden = !profile;
+    const done = !!member?.done;
+    $('start').textContent = !done ? 'Get early access' : (profile ? 'Start matching' : 'Get started');
+    $('editProfile').hidden = !profile || !done;
+    $('myCard').hidden = !done;
+    $('earlyNote').hidden = done;
+  }
+
+  // ---- Akış: erişim görevleri → profil → sohbet ----
+  let member = null, myRank = null, xcfg = { handle: 'claudesdev', postId: '', taskPoints: 25, minTaskMs: 8000 }, welcomed = false, pendingGo = false, myPoints = 0;
+  function go() {
+    if (!welcomed) { pendingGo = true; toast('Connecting…'); return; }
+    if (!member?.done) return openOnboard();
+    if (!profile) return openSetup();
+    show('chat'); findNew();
+  }
+
+  // ---- Erişim görevleri: tek seferde tek kart, biten kart uçar, sıradaki üstüne gelir ----
+  const STEPS = [
+    { id: 'x' },
+    { id: 'like', icon: '♥', title: 'Like our latest post', desc: 'Open the post on X, like it, then come back here.', done: 'I liked it' },
+    { id: 'rt', icon: '🔁', title: 'Repost our latest post', desc: 'Help more builders find Claudes. Open the post, repost it, then come back.', done: 'I reposted it' },
+    { id: 'reply', icon: '💬', title: 'Reply to our latest post', desc: "Write anything you like: say hi, share what you're building, or ask us a question.", done: 'I replied' },
+    { id: 'wallet' },
+  ];
+  function taskUrl(task) {
+    const id = xcfg.postId;
+    if (!id) return `https://x.com/${encodeURIComponent(xcfg.handle)}`; // gönderi linki gelene kadar profil sayfası
+    return { like: `https://x.com/intent/like?tweet_id=${id}`, rt: `https://x.com/intent/retweet?tweet_id=${id}`, reply: `https://x.com/intent/post?in_reply_to=${id}` }[task];
+  }
+  function currentStep() {
+    if (!member) return 0;
+    if (member.done) return STEPS.length;
+    return 1 + member.tasks.length; // 1..3 görevler, 4 cüzdan
+  }
+  const cardEls = {};
+  function buildDeck() {
+    const deck = $('deck'); deck.innerHTML = '';
+    STEPS.forEach((st, k) => {
+      const c = el('div', 'tcard'); c.dataset.step = k; cardEls[st.id] = c;
+      if (st.id === 'x') {
+        c.innerHTML = `<div class="kick"><span>Step 1 · Your X account</span></div><div class="ico">𝕏</div>
+          <h3>What's your X username?</h3><p>It shows on the leaderboard next to your points. Use your real handle.</p>
+          <label class="at-input"><span>@</span><input id="obX" maxlength="16" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="yourhandle"></label>
+          <div class="err" id="err_x"></div><div class="grow"></div><button class="pbtn primary" id="obXGo">Continue</button>`;
+      } else if (st.id === 'wallet') {
+        c.innerHTML = `<div class="kick"><span>Last step</span></div><div class="ico">◎</div>
+          <h3>Your Solana wallet</h3><p>Paste your Solana wallet address to finish. It's linked to your early membership and never shown publicly.</p>
+          <label class="at-input"><input id="obW" maxlength="44" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Solana address"></label>
+          <div class="err" id="err_wallet"></div><div class="grow"></div><button class="pbtn primary" id="obWGo">Finish</button>`;
+      } else {
+        const n = k;
+        c.innerHTML = `<div class="kick"><span>Task ${n} of 3</span><b>+${xcfg.taskPoints} pts</b></div><div class="ico">${st.icon}</div>
+          <h3>${st.title}</h3><p>${st.desc}</p><div class="grow"></div><div class="err" id="err_${st.id}"></div>
+          <div class="row"><a class="pbtn x" id="open_${st.id}" target="_blank" rel="noopener noreferrer">${xcfg.postId ? 'Open post on X ↗' : 'Open X ↗'}</a>
+          <button class="pbtn primary" id="claim_${st.id}" disabled>${st.done}</button></div>`;
+      }
+      deck.append(c);
+    });
+    // olaylar
+    $('obX').value = member?.x || '';
+    const sendX = () => { $('err_x').textContent = ''; send({ t: 'ob_user', x: $('obX').value }); };
+    $('obXGo').onclick = sendX; $('obX').onkeydown = (e) => { if (e.key === 'Enter') sendX(); };
+    const sendW = () => { $('err_wallet').textContent = ''; send({ t: 'ob_wallet', wallet: $('obW').value.trim() }); };
+    $('obWGo').onclick = sendW; $('obW').onkeydown = (e) => { if (e.key === 'Enter') sendW(); };
+    for (const st of STEPS.slice(1, 4)) {
+      const a = $('open_' + st.id), b = $('claim_' + st.id);
+      a.href = taskUrl(st.id);
+      a.onclick = () => {
+        send({ t: 'ob_open', task: st.id }); $('err_' + st.id).textContent = '';
+        let left = Math.ceil(xcfg.minTaskMs / 1000); clearInterval(b._t);
+        b.disabled = true; b.textContent = `Checking… ${left}`;
+        b._t = setInterval(() => { left--; if (left <= 0) { clearInterval(b._t); b.disabled = false; b.textContent = st.done; } else b.textContent = `Checking… ${left}`; }, 1000);
+        if (left <= 0) { clearInterval(b._t); b.disabled = false; b.textContent = st.done; }
+      };
+      b.onclick = () => send({ t: 'ob_claim', task: st.id });
+    }
+  }
+  function renderDeck() {
+    const cur = currentStep();
+    for (const c of $('deck').children) {
+      const d = +c.dataset.step - cur;
+      c.dataset.pos = d < 0 ? 'gone' : d <= 2 ? String(d) : 'far';
+    }
+    const finished = cur >= STEPS.length;
+    $('obStep').textContent = finished ? 'All done' : `Step ${cur + 1} of ${STEPS.length}`;
+    $('obBar').style.width = (cur / STEPS.length) * 100 + '%';
+    if (finished) {
+      setTimeout(() => { $('deck').hidden = true; $('obProg').hidden = true; showEarly(); }, $('deck').hidden ? 0 : 450);
+    } else {
+      $('deck').hidden = false; $('obProg').hidden = false; $('earlyWrap').hidden = true;
+      $('obHead').querySelector('h2').textContent = 'Get early access';
+      const input = cur === 0 ? $('obX') : cur === 4 ? $('obW') : null;
+      if (input) setTimeout(() => input.focus({ preventScroll: true }), 460);
+    }
+  }
+  function openOnboard() {
+    leaveChat(); buildDeck(); $('deck').hidden = false; show('onboard'); renderDeck();
+  }
+
+  // ---- Erken üye kartı ----
+  function showEarly() {
+    if (!member?.done) return;
+    $('obHead').querySelector('h2').textContent = "You're in 🎉";
+    $('obHead').querySelector('p').textContent = "Welcome to Claudes. Here's your early member card.";
+    const w = $('earlyWrap'); w.hidden = false; w.innerHTML = '';
+    const num = '#' + String(member.num).padStart(4, '0');
+    const date = new Date(member.joined || Date.now()).toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' });
+    const card = el('div', 'early');
+    const top = el('div', 'top'); top.innerHTML = '<div class="lg"><span><i></i><i></i></span></div>Claudes';
+    top.append(el('span', 'tag', 'EARLY MEMBER'));
+    const meta = el('div', 'meta'); meta.append(el('span', '', `${myPoints.toLocaleString()} pts`), el('span', '', `Joined ${date}`));
+    if (myRank) meta.append(el('span', '', `Rank #${myRank}`));
+    card.append(top, el('div', 'num', num), el('div', 'who', '@' + member.x), meta);
+    const share = el('a', 'pbtn x', '𝕏  Share my card');
+    const text = `I'm early member ${num} on Claudes 👀
+
+Get matched 1:1 with people building with Claude 👉 claudes.dev
+
+@${xcfg.handle}`;
+    share.href = 'https://x.com/intent/post?text=' + encodeURIComponent(text); share.target = '_blank'; share.rel = 'noopener noreferrer';
+    const goBtn = el('button', 'pbtn primary', profile ? 'Start matching' : 'Set up my profile'); goBtn.onclick = go;
+    const lb = el('button', 'pbtn ghost', '🏆 Leaderboard'); lb.onclick = openLeaders;
+    const row = el('div', 'row'); row.style.cssText = 'display:flex;gap:10px;margin-top:14px'; share.style.flex = lb.style.flex = '1'; row.append(share, lb);
+    goBtn.style.cssText = 'width:100%;margin-top:10px';
+    w.append(card, row, goBtn);
+  }
+
+  // ---- Liderlik tablosu ----
+  async function openLeaders() {
+    leaveChat(); show('leaders');
+    $('lbGo').textContent = member?.done ? (profile ? 'Start matching' : 'Set up my profile') : 'Get early access';
+    send({ t: 'rank' }); renderMyRank();
+    const list = $('lbList'); list.innerHTML = '<div class="lb-empty">Loading…</div>';
+    try {
+      const { rows } = await (await fetch('/api/leaderboard', { cache: 'no-store' })).json();
+      list.innerHTML = '';
+      if (!rows.length) { list.innerHTML = '<div class="lb-empty">No one here yet. Be the first early member!</div>'; return; }
+      rows.forEach((r, i) => {
+        const row = el('div', 'r' + (member?.x && r.x.toLowerCase() === member.x.toLowerCase() ? ' me' : ''));
+        const nm = el('div', 'nm', '@' + r.x); nm.append(el('small', '', '#' + String(r.num).padStart(4, '0')));
+        row.append(el('div', 'rk', String(i + 1)), nm, el('div', 'pv', r.points.toLocaleString()));
+        list.append(row);
+      });
+    } catch { list.innerHTML = '<div class="lb-empty">Couldn\'t load the leaderboard. Try again in a moment.</div>'; }
+  }
+  function renderMyRank() {
+    const n = $('myRank');
+    if (member?.done && myRank) { n.hidden = false; n.textContent = `You're #${myRank} with ${myPoints.toLocaleString()} points.`; }
+    else n.hidden = true;
   }
 
   // ---- Bot koruması (Cloudflare Turnstile) ----
@@ -370,11 +612,22 @@
         clientId = m.id; try { localStorage.setItem('strangr_id', m.id); } catch {}
         verifyMsg('');
         cfg = m; setPoints(m.points, false); $('online').textContent = m.online.toLocaleString();
+        member = m.member; myRank = m.rank; if (m.x) xcfg = m.x; welcomed = true; refreshLanding();
+        if ($('onboard').style.display === 'block' && !$('deck').hidden) { buildDeck(); renderDeck(); }
+        if (pendingGo) { pendingGo = false; go(); }
         $('rChat').textContent = '+' + m.chatPoints; $('rBonus').textContent = '+' + m.bonusPoints;
         $('rBonusTxt').textContent = 'after ' + fmtDur(m.bonusSeconds);
         if (state === 'searching') send({ t: 'find', profile: publicProfile() });
         break;
       case 'online': $('online').textContent = m.n.toLocaleString(); break;
+      case 'gate': state = 'idle'; openOnboard(); break;
+      case 'ob': {
+        member = m.member; myRank = m.rank; refreshLanding();
+        if ($('onboard').style.display === 'block') renderDeck();
+        break;
+      }
+      case 'ob_err': { const e = $('err_' + m.field); if (e) e.textContent = m.text; break; }
+      case 'rank': myRank = m.rank; renderMyRank(); break;
       case 'searching': if (state === 'searching') setStatus('Finding someone for you…'); break;
       case 'matched':
         if (state !== 'searching') return;
@@ -397,6 +650,7 @@
         break;
       case 'points':
         setPoints(m.total, true);
+        if (m.reason === 'task') { toast(`+${m.delta} points`); break; }
         if (m.reason === 'bonus') {
           toast(`+${m.delta} bonus 🔥`); sys(`+${m.delta} points — time bonus unlocked`, 'reward');
           $('bonus').classList.add('done'); $('bonusLabel').textContent = `+${m.delta} earned`; $('bonusTime').textContent = '✓';
@@ -563,14 +817,18 @@
   function bubble(text, who) { $('log').append(el('div', 'msg ' + who, text)); scroll(); }
   function sys(text, kind) { $('log').append(el('div', 'sys' + (kind ? ' ' + kind : ''), text)); scroll(); }
   function scroll() { $('log').scrollTop = $('log').scrollHeight; }
-  function setPoints(n, anim) { $('ptsVal').textContent = n.toLocaleString(); if (anim) { const p = $('pts'); p.classList.remove('bump'); void p.offsetWidth; p.classList.add('bump'); } }
+  function setPoints(n, anim) { myPoints = n; $('ptsVal').textContent = n.toLocaleString(); if (anim) { const p = $('pts'); p.classList.remove('bump'); void p.offsetWidth; p.classList.add('bump'); } }
   function toast(t) { const d = el('div', 'toast', t); document.body.append(d); setTimeout(() => d.remove(), 2300); }
   function fmtClock(s) { s = Math.ceil(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
   function fmtDur(s) { return s % 60 === 0 ? (s / 60) + ' min' : s + ' sec'; }
   function resetSkip() { skipArmed = false; clearTimeout(skipTimer); $('skip').classList.remove('confirm'); }
 
   // ---- Olaylar ----
-  $('start').onclick = () => { if (!profile) return openSetup(); show('chat'); findNew(); };
+  $('start').onclick = go;
+  $('myCard').onclick = openOnboard;
+  $('lbBtn').onclick = openLeaders;
+  $('lbBack').onclick = () => { refreshLanding(); show('landing'); };
+  $('lbGo').onclick = go;
   $('editProfile').onclick = openSetup;
   $('profileBtn').onclick = openSetup;
 

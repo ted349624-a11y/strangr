@@ -5,13 +5,28 @@
 //   /room/:id    → Room (her sohbete ayrı Durable Object): mesajlar, "yazıyor", +5 / +20 puan.
 // Böylece yük binlerce odaya dağılır; odalar boşta beklerken uyur (hibernation).
 //
-// Gizlilik: kalıcı olarak saklanan tek şey puanlar (Lobby'nin SQLite'ında, anonim kimliğin SHA-256 özeti ile).
-// Mesajlar hiçbir yere yazılmaz. IP ve ülke sadece bellekte tutulur.
+// Gizlilik: kalıcı olarak saklananlar (Lobby'nin SQLite'ında, anonim kimliğin SHA-256 özeti ile):
+//   puanlar, X kullanıcı adı, görev durumu, Solana cüzdan adresi, erken üye numarası.
+// Mesajlar hiçbir yere yazılmaz. IP ve ülke sadece bellekte tutulur. Cüzdan adresi hiçbir yerde herkese gösterilmez.
 import { DurableObject } from 'cloudflare:workers';
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
+
+    // Liderlik tablosu: ilk 25 (sadece X kullanıcı adı ve puan). 30 sn önbellekli.
+    if (url.pathname === '/api/leaderboard') {
+      const cache = caches.default;
+      const key = new Request(url.origin + '/api/leaderboard');
+      let res = await cache.match(key);
+      if (res) return res;
+      const rows = await env.LOBBY.get(env.LOBBY.idFromName('global')).leaderboard();
+      res = new Response(JSON.stringify({ rows, at: Date.now() }), {
+        headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=30' },
+      });
+      ctx.waitUntil(cache.put(key, res.clone()));
+      return res;
+    }
 
     if (url.pathname === '/ws') {
       if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected WebSocket', { status: 426 });
@@ -46,6 +61,31 @@ export default {
 const URL_RE = /\b((https?:\/\/|www\.)\S+|\S+\.(com|net|org|io|xyz|gg|me|app|dev|ru|tk|link|click)(\/\S*)?)\b/gi;
 const MAX_MSG_LEN = 500;
 const JOIN_TIMEOUT_MS = 20000; // eşleşen kişi bu sürede odaya bağlanmazsa sohbet iptal
+
+// ---------- erişim görevleri (X) ----------
+// Siteye girmek için: X kullanıcı adı → beğen → RT → yorum → Solana cüzdanı. Her görev 25 puan.
+// X'in ücretsiz API'si beğeni/RT/yorumu doğrulamaya izin vermediği için güven sistemi + en az 8 sn bekleme kullanılır.
+const TASKS = ['like', 'rt', 'reply'];          // bit 1, 2, 4
+const ALL_TASKS = (1 << TASKS.length) - 1;
+const TASK_POINTS = 25;
+const MIN_TASK_MS = 8000;                       // görevi X'te açtıktan sonra "yaptım" demek için en az bu kadar geçmeli
+const X_USER_RE = /^[A-Za-z0-9_]{1,15}$/;
+const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+// Solana adresi: base58, çözülünce tam 32 bayt
+function isSolanaAddress(s) {
+  if (typeof s !== 'string' || s.length < 32 || s.length > 44) return false;
+  const bytes = [];
+  for (const c of s) {
+    let carry = B58.indexOf(c);
+    if (carry < 0) return false;
+    for (let j = 0; j < bytes.length; j++) { carry += bytes[j] * 58; bytes[j] = carry & 255; carry >>= 8; }
+    while (carry) { bytes.push(carry & 255); carry >>= 8; }
+  }
+  let lead = 0;
+  for (const c of s) { if (c === '1') lead++; else break; }
+  return lead + bytes.length === 32;
+}
+const maskWallet = (w) => (w ? w.slice(0, 4) + '…' + w.slice(-4) : null);
 
 // ---------- profil: rol, etiketler, pitch kartı ----------
 // Profil sadece kullanıcının tarayıcısında saklanır; sunucu yalnızca eşleşme/sohbet süresince bellekte tutar.
@@ -130,7 +170,13 @@ export class Lobby extends DurableObject {
     super(ctx, env);
     this.sql = ctx.storage.sql;
     this.sql.exec('CREATE TABLE IF NOT EXISTS points (k TEXT PRIMARY KEY, v INTEGER NOT NULL)');
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS members (
+      k TEXT PRIMARY KEY, x TEXT NOT NULL, xl TEXT NOT NULL UNIQUE, tasks INTEGER NOT NULL DEFAULT 0,
+      wallet TEXT UNIQUE, num INTEGER UNIQUE, created INTEGER, joined INTEGER)`);
     this.cfg = config(env);
+    this.xHandle = env.X_HANDLE || 'claudesdev';
+    this.minTaskMs = Number(env.MIN_TASK_MS) >= 0 && env.MIN_TASK_MS !== undefined && env.MIN_TASK_MS !== '' ? Number(env.MIN_TASK_MS) : MIN_TASK_MS;
+    this.xPostId = /^[0-9]{5,25}$/.test(env.X_POST_ID || '') ? env.X_POST_ID : '';
     this.users = new Set();
     this.queue = [];
     this.onlineTimer = null;
@@ -148,13 +194,77 @@ export class Lobby extends DurableObject {
     return this.getPoints(key);
   }
 
+  // ---- üyelik (erişim görevleri) ----
+  member(key) {
+    return this.sql.exec('SELECT x, tasks, wallet, num, joined FROM members WHERE k = ?', key).toArray()[0] || null;
+  }
+  isMember(key) { const m = this.member(key); return !!(m && m.wallet); }
+  memberState(key) {
+    const m = this.member(key);
+    if (!m) return null;
+    return { x: m.x, tasks: TASKS.filter((_, i) => m.tasks & (1 << i)), wallet: maskWallet(m.wallet), num: m.num, joined: m.joined, done: !!m.wallet };
+  }
+  rank(key) {
+    const me = this.sql.exec('SELECT p.v AS v, m.num AS num FROM members m JOIN points p ON p.k = m.k WHERE m.k = ? AND m.wallet IS NOT NULL', key).toArray()[0];
+    if (!me) return null;
+    const row = this.sql.exec(`SELECT COUNT(*) AS c FROM members m JOIN points p ON p.k = m.k
+      WHERE m.wallet IS NOT NULL AND (p.v > ? OR (p.v = ? AND m.num < ?))`, me.v, me.v, me.num).toArray()[0];
+    return row.c + 1;
+  }
+  async leaderboard() {
+    return this.sql.exec(`SELECT m.x AS x, p.v AS points, m.num AS num FROM members m JOIN points p ON p.k = m.k
+      WHERE m.wallet IS NOT NULL ORDER BY p.v DESC, m.num ASC LIMIT 25`).toArray();
+  }
+  sendOb(user) { send(user.ws, { t: 'ob', member: this.memberState(user.key), rank: this.rank(user.key) }); }
+  obErr(user, field, text) { send(user.ws, { t: 'ob_err', field, text }); }
+
+  obUser(user, raw) {
+    const x = String(raw || '').trim().replace(/^@/, '');
+    if (!X_USER_RE.test(x)) return this.obErr(user, 'x', 'Enter a valid X username (letters, numbers and _ only, up to 15).');
+    const m = this.member(user.key);
+    if (m && m.wallet) return this.sendOb(user); // tamamlandıktan sonra değiştirilemez
+    const taken = this.sql.exec('SELECT k FROM members WHERE xl = ? AND k <> ?', x.toLowerCase(), user.key).toArray()[0];
+    if (taken) return this.obErr(user, 'x', 'That X username is already registered.');
+    this.sql.exec(`INSERT INTO members (k, x, xl, tasks, created) VALUES (?, ?, ?, 0, ?)
+      ON CONFLICT(k) DO UPDATE SET x = excluded.x, xl = excluded.xl`, user.key, x, x.toLowerCase(), Date.now());
+    this.sendOb(user);
+  }
+
+  obClaim(user, task) {
+    const i = TASKS.indexOf(task);
+    const m = this.member(user.key);
+    if (i < 0 || !m) return;
+    const bit = 1 << i;
+    if (m.tasks & bit) return this.sendOb(user);
+    if ((m.tasks & (bit - 1)) !== bit - 1) return this.obErr(user, task, 'Finish the previous task first.');
+    const opened = user.opened[task];
+    if (!opened || Date.now() - opened < this.minTaskMs) return this.obErr(user, task, 'Open the post on X and complete the task first.');
+    this.sql.exec('UPDATE members SET tasks = tasks | ? WHERE k = ?', bit, user.key);
+    this.sql.exec('INSERT INTO points (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = v + excluded.v', user.key, TASK_POINTS);
+    send(user.ws, { t: 'points', total: this.getPoints(user.key), delta: TASK_POINTS, reason: 'task' });
+    this.sendOb(user);
+  }
+
+  obWallet(user, raw) {
+    const w = String(raw || '').trim();
+    const m = this.member(user.key);
+    if (!m) return;
+    if (m.wallet) return this.sendOb(user);
+    if ((m.tasks & ALL_TASKS) !== ALL_TASKS) return this.obErr(user, 'wallet', 'Finish the X tasks first.');
+    if (!isSolanaAddress(w)) return this.obErr(user, 'wallet', "That doesn't look like a Solana wallet address.");
+    if (this.sql.exec('SELECT 1 FROM members WHERE wallet = ?', w).toArray().length) return this.obErr(user, 'wallet', 'That wallet is already registered.');
+    const num = this.sql.exec('SELECT COALESCE(MAX(num), 0) + 1 AS n FROM members').toArray()[0].n;
+    this.sql.exec('UPDATE members SET wallet = ?, num = ?, joined = ? WHERE k = ?', w, num, Date.now(), user.key);
+    this.sendOb(user);
+  }
+
   // ---- bağlantılar ----
   async fetch(request) {
     const [client, server] = Object.values(new WebSocketPair());
     server.accept();
     let country = request.headers.get('X-Claudes-CC') || null;
     if (country === 'XX' || country === 'T1') country = null; // bilinmiyor / Tor
-    const user = { ws: server, ip: request.headers.get('X-Claudes-IP') || '', country, clientId: null, key: null, lastPartner: null, matching: false };
+    const user = { ws: server, ip: request.headers.get('X-Claudes-IP') || '', country, clientId: null, key: null, lastPartner: null, matching: false, opened: {} };
 
     server.addEventListener('message', (e) => this.onMessage(user, e.data).catch(() => {}));
     const close = () => this.onClose(user);
@@ -174,12 +284,21 @@ export class Lobby extends DurableObject {
       this.startOnlineTimer();
       const c = this.cfg;
       send(user.ws, { t: 'welcome', id: user.clientId, points: this.getPoints(user.key), country: user.country,
-        online: this.users.size, chatPoints: c.chatPoints, bonusPoints: c.bonusPoints, bonusSeconds: c.bonusSeconds });
+        online: this.users.size, chatPoints: c.chatPoints, bonusPoints: c.bonusPoints, bonusSeconds: c.bonusSeconds,
+        member: this.memberState(user.key), rank: this.rank(user.key),
+        x: { handle: this.xHandle, postId: this.xPostId, taskPoints: TASK_POINTS, minTaskMs: this.minTaskMs } });
       return;
     }
     if (!user.key) return;
 
-    if (m.t === 'find') return this.find(user, m.profile);
+    // erişim görevleri
+    if (m.t === 'ob_user') return this.obUser(user, m.x);
+    if (m.t === 'ob_open') { if (TASKS.includes(m.task)) user.opened[m.task] = Date.now(); return; }
+    if (m.t === 'ob_claim') return this.obClaim(user, m.task);
+    if (m.t === 'ob_wallet') return this.obWallet(user, m.wallet);
+    if (m.t === 'rank') return send(user.ws, { t: 'rank', rank: this.rank(user.key) });
+
+    if (m.t === 'find') { if (!this.isMember(user.key)) return send(user.ws, { t: 'gate' }); return this.find(user, m.profile); }
     if (m.t === 'cancel') { this.queue = this.queue.filter((u) => u !== user); return; }
   }
 
