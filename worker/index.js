@@ -65,8 +65,10 @@ const JOIN_TIMEOUT_MS = 20000; // eşleşen kişi bu sürede odaya bağlanmazsa 
 // ---------- erişim görevleri (X) ----------
 // Siteye girmek için: X kullanıcı adı → beğen → RT → yorum → Solana cüzdanı. Her görev 25 puan.
 // X'in ücretsiz API'si beğeni/RT/yorumu doğrulamaya izin vermediği için güven sistemi + en az 4 sn bekleme kullanılır.
-const TASKS = ['like', 'rt', 'reply'];          // bit 1, 2, 4
-const ALL_TASKS = (1 << TASKS.length) - 1;
+// Bit değerleri sabit (veritabanında saklanıyor, değiştirme); sıra TASKS dizisinden gelir.
+const TASK_BITS = { like: 1, rt: 2, reply: 4, follow: 8 };
+const TASKS = ['follow', 'like', 'rt', 'reply'];   // kullanıcının yaptığı sıra
+const ALL_TASKS = TASKS.reduce((a, t) => a | TASK_BITS[t], 0);
 const TASK_POINTS = 25;
 const MIN_TASK_MS = 4000;                       // görevi X'te açtıktan sonra "yaptım" demek için en az bu kadar geçmeli
 const X_USER_RE = /^[A-Za-z0-9_]{1,15}$/;
@@ -205,7 +207,7 @@ export class Lobby extends DurableObject {
   memberState(key) {
     const m = this.member(key);
     if (!m) return null;
-    return { x: m.x, tasks: TASKS.filter((_, i) => m.tasks & (1 << i)), wallet: maskWallet(m.wallet), num: m.num, joined: m.joined, done: !!m.wallet };
+    return { x: m.x, tasks: TASKS.filter((t) => m.tasks & TASK_BITS[t]), wallet: maskWallet(m.wallet), num: m.num, joined: m.joined, done: !!m.wallet };
   }
   rank(key) {
     const me = this.sql.exec('SELECT p.v AS v, m.num AS num FROM members m JOIN points p ON p.k = m.k WHERE m.k = ? AND m.wallet IS NOT NULL', key).toArray()[0];
@@ -237,12 +239,14 @@ export class Lobby extends DurableObject {
     const i = TASKS.indexOf(task);
     const m = this.member(user.key);
     if (i < 0 || !m) return;
-    const bit = 1 << i;
+    const bit = TASK_BITS[task];
     if (m.tasks & bit) return this.sendOb(user);
-    if ((m.tasks & (bit - 1)) !== bit - 1) return this.obErr(user, task, 'Finish the previous task first.');
+    // Sırayla: bu görevden önceki görevler bitmiş olmalı (siteye girmiş üyeler bonus görevi sırasız yapabilir)
+    if (!m.wallet && !TASKS.slice(0, i).every((t) => m.tasks & TASK_BITS[t])) return this.obErr(user, task, 'Finish the previous task first.');
     const opened = this.sql.exec('SELECT ts FROM task_opened WHERE k = ? AND task = ?', user.key, task).toArray()[0]?.ts;
-    if (!opened || Date.now() - opened < this.minTaskMs) return this.obErr(user, task, opened ? 'Almost there. Tap again in a few seconds.' : 'Tap "Open post on X" first, then come back and tap this again.');
+    if (!opened || Date.now() - opened < this.minTaskMs) return this.obErr(user, task, opened ? 'Almost there. Tap again in a few seconds.' : 'Tap the X button first, then come back and tap this again.');
     this.sql.exec('UPDATE members SET tasks = tasks | ? WHERE k = ?', bit, user.key);
+    this.sql.exec('DELETE FROM task_opened WHERE k = ? AND task = ?', user.key, task);
     this.sql.exec('INSERT INTO points (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = v + excluded.v', user.key, TASK_POINTS);
     send(user.ws, { t: 'points', total: this.getPoints(user.key), delta: TASK_POINTS, reason: 'task' });
     this.sendOb(user);

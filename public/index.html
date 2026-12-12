@@ -239,7 +239,16 @@
     <div><b>🤝</b><span><strong>Connect</strong>Swap contacts only if you both want to</span></div>
   </div>
   <button class="cta" id="start">Get started</button>
-  <p class="note" id="earlyNote">🔓 Early access: complete 3 quick tasks on X to get in and earn <b style="color:var(--gold)">75 points</b>.</p>
+  <p class="note" id="earlyNote">🔓 Early access: complete 4 quick tasks on X to get in and earn <b style="color:var(--gold)">100 points</b>.</p>
+  <div class="card" id="bonusFollow" hidden style="max-width:420px;width:100%;text-align:left">
+    <div class="kicker" style="display:flex;justify-content:space-between"><span>🎁 Bonus task</span><b style="color:var(--gold)">+25 pts</b></div>
+    <div class="title">Follow @claudesdev on X</div>
+    <div class="err" id="err_bfollow" style="color:#ff8a8a;font-size:13px;min-height:0"></div>
+    <div style="display:flex;gap:10px;margin-top:4px">
+      <a class="pbtn x" id="bopen_follow" target="_blank" rel="noopener noreferrer" style="flex:1;height:44px;font-size:15px">Follow on X ↗</a>
+      <button class="pbtn primary" id="bclaim_follow" disabled style="flex:1;height:44px;font-size:15px">I followed</button>
+    </div>
+  </div>
   <button class="link-btn" id="myCard" hidden>My early member card</button>
   <button class="link-btn" id="editProfile" hidden>Edit my profile</button>
   <div id="tsLanding" class="ts-inline" hidden></div>
@@ -405,6 +414,9 @@
     $('editProfile').hidden = !profile || !done;
     $('myCard').hidden = !done;
     $('earlyNote').hidden = done;
+    // Takip görevi sonradan eklendi: daha önce girmiş üyeler için isteğe bağlı bonus
+    $('bonusFollow').hidden = !done || member.tasks.includes('follow');
+    if (!$('bonusFollow').hidden) $('bopen_follow').href = taskUrl('follow');
   }
 
   // ---- Akış: erişim görevleri → profil → sohbet ----
@@ -420,6 +432,7 @@
   // ---- Erişim görevleri: tek seferde tek kart, biten kart uçar, sıradaki üstüne gelir ----
   const STEPS = [
     { id: 'x' },
+    { id: 'follow', icon: '➕', title: 'Follow @claudesdev', desc: "Follow us on X so you don't miss what's next, then come back here.", done: 'I followed', btn: 'Follow on X ↗' },
     { id: 'like', icon: '♥', title: 'Like our latest post', desc: 'Open the post on X, like it, then come back here.', done: 'I liked it' },
     { id: 'rt', icon: '🔁', title: 'Repost our latest post', desc: 'Help more builders find Claudes. Open the post, repost it, then come back.', done: 'I reposted it' },
     { id: 'reply', icon: '💬', title: 'Reply to our latest post', desc: "Write anything you like: say hi, share what you're building, or ask us a question.", done: 'I replied' },
@@ -427,14 +440,18 @@
   ];
   function taskUrl(task) {
     const id = xcfg.postId;
+    if (task === 'follow') return `https://x.com/intent/follow?screen_name=${encodeURIComponent(xcfg.handle)}`;
     if (!id) return `https://x.com/${encodeURIComponent(xcfg.handle)}`; // gönderi linki gelene kadar profil sayfası
     return { like: `https://x.com/intent/like?tweet_id=${id}`, rt: `https://x.com/intent/retweet?tweet_id=${id}`, reply: `https://x.com/intent/post?in_reply_to=${id}` }[task];
   }
   function currentStep() {
     if (!member) return 0;
     if (member.done) return STEPS.length;
-    return 1 + member.tasks.length; // 1..3 görevler, 4 cüzdan
+    // sıradaki yapılmamış görev (eski kullanıcılar bazı görevleri farklı sırada yapmış olabilir)
+    const i = TASK_IDS.findIndex((t) => !member.tasks.includes(t));
+    return i < 0 ? STEPS.length - 1 : 1 + i;
   }
+  const TASK_IDS = STEPS.filter((st) => st.done).map((st) => st.id); // follow, like, rt, reply
   const cardEls = {};
   function buildDeck() {
     // yeniden çizerken kullanıcının yazdıklarını koru (ör. bağlantı koptu ve yeniden kuruldu)
@@ -454,9 +471,9 @@
           <div class="err" id="err_wallet"></div><div class="grow"></div><button class="pbtn primary" id="obWGo">Finish</button>`;
       } else {
         const n = k;
-        c.innerHTML = `<div class="kick"><span>Task ${n} of 3</span><b>+${xcfg.taskPoints} pts</b></div><div class="ico">${st.icon}</div>
+        c.innerHTML = `<div class="kick"><span>Task ${n} of ${TASK_IDS.length}</span><b>+${xcfg.taskPoints} pts</b></div><div class="ico">${st.icon}</div>
           <h3>${st.title}</h3><p>${st.desc}</p><div class="grow"></div><div class="err" id="err_${st.id}"></div>
-          <div class="row"><a class="pbtn x" id="open_${st.id}" target="_blank" rel="noopener noreferrer">${xcfg.postId ? 'Open post on X ↗' : 'Open X ↗'}</a>
+          <div class="row"><a class="pbtn x" id="open_${st.id}" target="_blank" rel="noopener noreferrer">${st.btn || (xcfg.postId ? 'Open post on X ↗' : 'Open X ↗')}</a>
           <button class="pbtn primary" id="claim_${st.id}" disabled>${st.done}</button></div>`;
       }
       deck.append(c);
@@ -468,7 +485,7 @@
     $('obXGo').onclick = sendX; $('obX').onkeydown = (e) => { if (e.key === 'Enter') sendX(); };
     const sendW = () => { if (obSend('wallet', $('obWGo'), { t: 'ob_wallet', wallet: $('obW').value.trim() })) $('err_wallet').textContent = ''; };
     $('obWGo').onclick = sendW; $('obW').onkeydown = (e) => { if (e.key === 'Enter') sendW(); };
-    for (const st of STEPS.slice(1, 4)) {
+    for (const st of STEPS.filter((x) => x.done)) {
       const a = $('open_' + st.id), b = $('claim_' + st.id);
       a.href = taskUrl(st.id);
       a.onclick = () => {
@@ -524,12 +541,14 @@
     } else {
       $('deck').hidden = false; $('obProg').hidden = false; $('earlyWrap').hidden = true;
       $('obHead').querySelector('h2').textContent = 'Get early access';
-      const input = cur === 0 ? $('obX') : cur === 4 ? $('obW') : null;
+      const input = cur === 0 ? $('obX') : cur === STEPS.length - 1 ? $('obW') : null;
       if (input) setTimeout(() => input.focus({ preventScroll: true }), 460);
     }
   }
   function openOnboard() {
-    leaveChat(); $('gateBox').hidden = true; buildDeck(); $('deck').hidden = false; show('onboard'); renderDeck();
+    leaveChat(); $('gateBox').hidden = true;
+    if (member?.done) { $('deck').innerHTML = ''; $('deck').hidden = true; $('obProg').hidden = true; show('onboard'); showEarly(); return; }
+    buildDeck(); $('deck').hidden = false; show('onboard'); renderDeck();
   }
 
   // ---- Erken üye kartı ----
@@ -683,7 +702,7 @@ Get matched 1:1 with people building with Claude 👉 claudes.dev
         if ($('onboard').style.display === 'block') renderDeck();
         break;
       }
-      case 'ob_err': { obDone(); const e = $('err_' + m.field); if (e) e.textContent = m.text; break; }
+      case 'ob_err': { const f = obPending?.field || m.field; obDone(); const e = $('err_' + f); if (e) e.textContent = m.text; break; }
       case 'rank': myRank = m.rank; renderMyRank(); break;
       case 'searching': if (state === 'searching') setStatus('Finding someone for you…'); break;
       case 'matched':
@@ -886,6 +905,13 @@ Get matched 1:1 with people building with Claude 👉 claudes.dev
 
   // ---- Olaylar ----
   $('start').onclick = go;
+  $('bopen_follow').onclick = () => {
+    openedTasks.add('follow'); send({ t: 'ob_open', task: 'follow' }); $('err_bfollow').textContent = '';
+    const b = $('bclaim_follow'); let left = Math.ceil(xcfg.minTaskMs / 1000); clearInterval(b._t);
+    b.disabled = true; b.textContent = `Checking… ${left}`;
+    b._t = setInterval(() => { left--; if (left <= 0) { clearInterval(b._t); b.disabled = false; b.textContent = 'I followed'; } else b.textContent = `Checking… ${left}`; }, 1000);
+  };
+  $('bclaim_follow').onclick = () => obSend('bfollow', $('bclaim_follow'), { t: 'ob_claim', task: 'follow' });
   $('myCard').onclick = openOnboard;
   $('lbBtn').onclick = openLeaders;
   $('lbBack').onclick = () => { if (!welcomed) return show('onboard'); home(); };
