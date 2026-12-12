@@ -312,7 +312,7 @@ export class Lobby extends DurableObject {
     if (m.t === 'ob_wallet') return this.obWallet(user, m.wallet);
     if (m.t === 'rank') return send(user.ws, { t: 'rank', rank: this.rank(user.key) });
 
-    if (m.t === 'find') { if (!this.isMember(user.key)) return send(user.ws, { t: 'gate' }); return this.find(user, m.profile); }
+    if (m.t === 'find') return this.find(user, m.profile); // görevler isteğe bağlı: herkes eşleşebilir
     if (m.t === 'cancel') { this.queue = this.queue.filter((u) => u !== user); return; }
   }
 

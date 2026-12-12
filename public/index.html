@@ -96,14 +96,17 @@
 
 
   /* ---------- Erişim görevleri (kart destesi) ---------- */
-  #onboard, #leaders { display: none; padding: 22px 18px 40px; }
+  #leaders { display: none; padding: 22px 18px 40px; }
+  .early-panel { width: 100%; max-width: 460px; text-align: left; border: 1.5px solid var(--accent); border-radius: 24px; padding: 20px 16px 4px;
+    background: #14170f; display: flex; flex-direction: column; gap: 14px; scroll-margin-top: 80px; }
+  .early-panel .ob-head h2 { font-size: 22px; }
   .ob-wrap { max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
   .ob-head h2 { font-size: 26px; letter-spacing: -0.03em; }
   .ob-head p { color: var(--muted); font-size: 14px; margin-top: 6px; line-height: 1.45; }
   .ob-progress { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
   .ob-progress .track { flex: 1; height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; }
   .ob-progress .track i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 99px; transition: width .4s; }
-  .deck { display: grid; margin-bottom: 26px; }
+  .deck { display: grid; grid-template-columns: minmax(0, 1fr); margin-bottom: 26px; }
   .tcard { grid-area: 1 / 1; min-height: 330px; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 22px 20px;
     display: flex; flex-direction: column; gap: 12px; transition: transform .45s cubic-bezier(.2,.8,.2,1), opacity .45s; transform-origin: 50% 100%; }
   .tcard[data-pos="0"] { z-index: 3; }
@@ -239,7 +242,19 @@
     <div><b>🤝</b><span><strong>Connect</strong>Swap contacts only if you both want to</span></div>
   </div>
   <button class="cta" id="start">Get started</button>
-  <p class="note" id="earlyNote">🔓 Early access: complete 4 quick tasks on X to get in and earn <b style="color:var(--gold)">100 points</b>.</p>
+  <button class="link-btn" id="editProfile" hidden>Edit my profile</button>
+  <div id="tsLanding" class="ts-inline" hidden></div>
+  <p class="note" id="verify" hidden></p>
+  <!-- Erken üyelik: X görevleri (isteğe bağlı, siteyi kullanmak için gerekmez) -->
+  <section class="early-panel" id="earlyPanel">
+    <div class="ob-head" id="obHead">
+      <h2>🎁 Become an early member</h2>
+      <p>Complete 4 quick tasks on X and earn <b style="color:var(--gold)">100 points</b> on the leaderboard. You'll get a numbered early member card.</p>
+    </div>
+    <div class="ob-progress" id="obProg" hidden><span id="obStep">Step 1 of 6</span><div class="track"><i id="obBar"></i></div></div>
+    <div class="deck" id="deck"></div>
+    <div id="earlyWrap" hidden></div>
+  </section>
   <div class="card" id="bonusFollow" hidden style="max-width:420px;width:100%;text-align:left">
     <div class="kicker" style="display:flex;justify-content:space-between"><span>🎁 Bonus task</span><b style="color:var(--gold)">+25 pts</b></div>
     <div class="title">Follow @claudesdev on X</div>
@@ -249,10 +264,6 @@
       <button class="pbtn primary" id="bclaim_follow" disabled style="flex:1;height:44px;font-size:15px">I followed</button>
     </div>
   </div>
-  <button class="link-btn" id="myCard" hidden>My early member card</button>
-  <button class="link-btn" id="editProfile" hidden>Edit my profile</button>
-  <div id="tsLanding" class="ts-inline" hidden></div>
-  <p class="note" id="verify" hidden></p>
   <div class="pills"><span><b id="rChat">+5</b> points per chat</span><span><b id="rBonus">+20</b> <span id="rBonusTxt">after 3 min</span></span></div>
   <div class="x-support">
     <a class="x-follow" href="https://x.com/claudesdev" target="_blank" rel="noopener noreferrer"><span class="x-mark" aria-hidden="true">𝕏</span> Follow @claudesdev</a>
@@ -308,23 +319,6 @@
 </section>
 
 
-<!-- ================= Erişim görevleri ================= -->
-<section id="onboard" class="screen">
-  <div class="ob-wrap">
-    <div class="ob-head" id="obHead">
-      <h2>Get early access</h2>
-      <p>Claudes matches you one-on-one with people building with Claude. Complete a few quick tasks on X to get in. Each task gives you <b style="color:var(--gold)">+25 points</b> on the leaderboard.</p>
-    </div>
-    <div id="gateBox" style="display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px 0">
-      <div id="tsGate" class="ts-inline"></div>
-      <p class="note" id="verifyGate">Checking your browser…</p>
-    </div>
-    <div class="ob-progress" id="obProg"><span id="obStep">Step 1 of 5</span><div class="track"><i id="obBar"></i></div></div>
-    <div class="deck" id="deck"></div>
-    <div id="earlyWrap" hidden></div>
-    <p class="disclaimer">Claudes is an independent community for people who build with Claude. It is not affiliated with, endorsed by, or sponsored by Anthropic.</p>
-  </div>
-</section>
 
 <!-- ================= Liderlik tablosu ================= -->
 <section id="leaders" class="screen">
@@ -402,29 +396,31 @@
 
   // ---- Ekranlar ----
   function show(name) {
-    const disp = { landing: 'flex', setup: 'block', chat: 'flex', onboard: 'block', leaders: 'block' };
+    const disp = { landing: 'flex', setup: 'block', chat: 'flex', leaders: 'block' };
     for (const id of Object.keys(disp)) $(id).style.display = id === name ? disp[id] : 'none';
-    $('profileBtn').hidden = !profile || !member?.done || name === 'setup' || name === 'onboard';
+    $('profileBtn').hidden = !profile || name === 'setup';
     $('lbBtn').hidden = name === 'chat' || name === 'leaders';
     $(name).scrollTop = 0;
   }
   function refreshLanding() {
     const done = !!member?.done;
-    $('start').textContent = !done ? 'Get early access' : (profile ? 'Start matching' : 'Get started');
-    $('editProfile').hidden = !profile || !done;
-    $('myCard').hidden = !done;
-    $('earlyNote').hidden = done;
+    $('start').textContent = profile ? 'Start matching' : 'Get started';
+    $('editProfile').hidden = !profile;
+    // Erken üyelik bölümü: bitmediyse görev destesi, bittiyse erken üye kartı
+    if (welcomed) {
+      if (done) { if ($('earlyWrap').hidden) renderDeck(); }
+      else { if (!$('deck').children.length) buildDeck(); renderDeck(); }
+    }
     // Takip görevi sonradan eklendi: daha önce girmiş üyeler için isteğe bağlı bonus
     $('bonusFollow').hidden = !done || member.tasks.includes('follow');
     if (!$('bonusFollow').hidden) $('bopen_follow').href = taskUrl('follow');
   }
 
   // ---- Akış: erişim görevleri → profil → sohbet ----
-  let gating = true; // ilk açılış: doğrulama + üyelik kontrolü bitene kadar giriş ekranı
+  let deckTouched = false; // kullanıcı desteyle etkileşime girmeden giriş kutusuna odaklanma (telefonda klavye açılmasın)
   let member = null, myRank = null, xcfg = { handle: 'claudesdev', postId: '', taskPoints: 25, minTaskMs: 4000 }, welcomed = false, pendingGo = false, myPoints = 0;
   function go() {
     if (!welcomed) { pendingGo = true; toast('Connecting…'); return; }
-    if (!member?.done) return openOnboard();
     if (!profile) return openSetup();
     show('chat'); findNew();
   }
@@ -508,6 +504,7 @@
   let obQueued = null; // bağlantı yenilenirken bekleyen istek; yeniden bağlanınca bir kez otomatik gönderilir
   const NET_ERR = "Couldn't reach the server. Check your connection and try again.";
   function obSend(field, btn, msg) {
+    deckTouched = true;
     obDone();
     $('err_' + field).textContent = '';
     obPending = { btn, label: btn.textContent, field, timer: null, retried: false };
@@ -560,22 +557,22 @@
       setTimeout(() => { $('deck').hidden = true; $('obProg').hidden = true; showEarly(); }, $('deck').hidden ? 0 : 450);
     } else {
       $('deck').hidden = false; $('obProg').hidden = false; $('earlyWrap').hidden = true;
-      $('obHead').querySelector('h2').textContent = 'Get early access';
       const input = cur === 0 ? $('obX') : cur === STEPS.length - 1 ? $('obW') : null;
-      if (input) setTimeout(() => input.focus({ preventScroll: true }), 460);
+      if (input && deckTouched) setTimeout(() => input.focus({ preventScroll: true }), 460);
     }
   }
+  // Ana sayfadaki erken üyelik bölümüne götürür
   function openOnboard() {
-    leaveChat(); $('gateBox').hidden = true;
-    if (member?.done) { $('deck').innerHTML = ''; $('deck').hidden = true; $('obProg').hidden = true; show('onboard'); showEarly(); return; }
-    buildDeck(); $('deck').hidden = false; show('onboard'); renderDeck();
+    leaveChat(); refreshLanding(); show('landing');
+    setTimeout(() => $('earlyPanel').scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
   }
 
   // ---- Erken üye kartı ----
   function showEarly() {
     if (!member?.done) return;
-    $('obHead').querySelector('h2').textContent = "You're in 🎉";
-    $('obHead').querySelector('p').textContent = "Welcome to Claudes. Here's your early member card.";
+    $('obHead').querySelector('h2').textContent = "🎉 You're an early member";
+    $('obHead').querySelector('p').textContent = 'Share your card and climb the leaderboard by chatting.';
+    $('deck').hidden = true; $('obProg').hidden = true;
     const w = $('earlyWrap'); w.hidden = false; w.innerHTML = '';
     const num = '#' + String(member.num).padStart(4, '0');
     const date = new Date(member.joined || Date.now()).toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -592,17 +589,15 @@ Get matched 1:1 with people building with Claude 👉 claudes.dev
 
 @${xcfg.handle}`;
     share.href = 'https://x.com/intent/post?text=' + encodeURIComponent(text); share.target = '_blank'; share.rel = 'noopener noreferrer';
-    const goBtn = el('button', 'pbtn primary', profile ? 'Start matching' : 'Set up my profile'); goBtn.onclick = go;
     const lb = el('button', 'pbtn ghost', '🏆 Leaderboard'); lb.onclick = openLeaders;
     const row = el('div', 'row'); row.style.cssText = 'display:flex;gap:10px;margin-top:14px'; share.style.flex = lb.style.flex = '1'; row.append(share, lb);
-    goBtn.style.cssText = 'width:100%;margin-top:10px';
-    w.append(card, row, goBtn);
+    w.append(card, row);
   }
 
   // ---- Liderlik tablosu ----
   async function openLeaders() {
     leaveChat(); show('leaders');
-    $('lbGo').textContent = member?.done ? (profile ? 'Start matching' : 'Set up my profile') : 'Get early access';
+    $('lbGo').textContent = profile ? 'Start matching' : 'Get started';
     send({ t: 'rank' }); renderMyRank();
     const list = $('lbList'); list.innerHTML = '<div class="lb-empty">Loading…</div>';
     try {
@@ -635,13 +630,12 @@ Get matched 1:1 with people building with Claude 👉 claudes.dev
   }
   function verifyMsg(text, warn) {
     const el = $('verify'); el.hidden = !text; el.textContent = text || ''; el.classList.toggle('warn', !!warn);
-    const g = $('verifyGate'); g.textContent = text || 'Checking your browser…'; g.classList.toggle('warn', !!warn);
   }
   // Ana sayfada kutu görünür; başka ekrandayken (yeniden bağlanma) sadece gerekirse ortada çıkar.
   function requestToken() {
     if (!window.turnstile) return;
     // Giriş ekranında ve ana sayfada kutu görünür; başka ekranlarda (yeniden bağlanma) sadece gerekirse ortada çıkar.
-    const boxId = $('landing').style.display !== 'none' ? 'tsLanding' : (gating && $('onboard').style.display !== 'none') ? 'tsGate' : null;
+    const boxId = $('landing').style.display !== 'none' ? 'tsLanding' : null;
     const mode = boxId ? 'always' : 'interaction-only';
     const target = boxId || 'ts';
     if (boxId) { clearTimeout(tsHideTimer); $(boxId).classList.remove('fade'); $(boxId).hidden = false; }
@@ -719,22 +713,19 @@ Get matched 1:1 with people building with Claude 👉 claudes.dev
         member = m.member; myRank = m.rank; if (m.x) xcfg = m.x; welcomed = true; refreshLanding();
         for (const t of openedTasks) send({ t: 'ob_open', task: t });
         flushQueued();
-        if (gating) {
-          gating = false; $('gateBox').hidden = true;
-          if (member?.done) show('landing'); else openOnboard();
-        }
-        if ($('onboard').style.display === 'block' && !$('deck').hidden) { buildDeck(); renderDeck(); }
+
+        if (!member?.done && $('deck').children.length) { buildDeck(); renderDeck(); }
         if (pendingGo) { pendingGo = false; go(); }
         $('rChat').textContent = '+' + m.chatPoints; $('rBonus').textContent = '+' + m.bonusPoints;
         $('rBonusTxt').textContent = 'after ' + fmtDur(m.bonusSeconds);
         if (state === 'searching') send({ t: 'find', profile: publicProfile() });
         break;
       case 'online': $('online').textContent = m.n.toLocaleString(); break;
-      case 'gate': state = 'idle'; openOnboard(); break;
+      case 'gate': break; // eski sürüm: artık giriş kilidi yok
       case 'ob': {
         obDone();
         member = m.member; myRank = m.rank; refreshLanding();
-        if ($('onboard').style.display === 'block') renderDeck();
+        renderDeck();
         break;
       }
       case 'ob_err': { const f = obPending?.field || m.field; obDone(); const e = $('err_' + f); if (e) e.textContent = m.text; break; }
@@ -910,7 +901,7 @@ Get matched 1:1 with people building with Claude 👉 claudes.dev
     $('setupGo').disabled = !draft.role; $('setupGo').style.opacity = draft.role ? 1 : .5;
   }
   for (const b of $('roles').children) b.onclick = () => { draft.role = b.dataset.role; renderSetup(); };
-  const home = () => { if (!member?.done) return openOnboard(); refreshLanding(); show('landing'); };
+  const home = () => { refreshLanding(); show('landing'); };
   $('setupBack').onclick = home;
   $('setupForm').onsubmit = (e) => {
     e.preventDefault();
@@ -948,9 +939,8 @@ Get matched 1:1 with people building with Claude 👉 claudes.dev
     b._t = setInterval(() => { left--; if (left <= 0) { clearInterval(b._t); b.disabled = false; b.textContent = 'I followed'; } else b.textContent = `Checking… ${left}`; }, 1000);
   };
   $('bclaim_follow').onclick = () => obSend('bfollow', $('bclaim_follow'), { t: 'ob_claim', task: 'follow' });
-  $('myCard').onclick = openOnboard;
   $('lbBtn').onclick = openLeaders;
-  $('lbBack').onclick = () => { if (!welcomed) return show('onboard'); home(); };
+  $('lbBack').onclick = home;
   $('lbGo').onclick = go;
   $('editProfile').onclick = openSetup;
   $('profileBtn').onclick = openSetup;
@@ -995,7 +985,7 @@ Get matched 1:1 with people building with Claude 👉 claudes.dev
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('chat').style.display === 'flex') $('skip').click(); });
 
   // İlk açılış: herkes önce giriş ekranını görür; görevleri bitirmiş üyeler doğrulamadan sonra ana sayfaya geçer.
-  show('onboard'); $('deck').hidden = true; $('obProg').hidden = true; $('earlyWrap').hidden = true; $('gateBox').hidden = false;
+  refreshLanding(); show('landing');
   if (window.turnstile) requestToken();
 })();
 </script>

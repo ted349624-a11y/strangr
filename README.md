@@ -2,8 +2,8 @@
 
 Cloudflare Workers üzerinde çalışır: https://claudes.dev
 
-## Erken erişim (X görevleri)
-Sohbete girmeden önce: X kullanıcı adı → @claudesdev takip → son gönderiyi beğen → RT → yorum (yorum metni kullanıcıya ait) → Solana cüzdan adresi.
+## Erken üyelik (X görevleri, isteğe bağlı)
+Siteyi ve sohbeti herkes kullanabilir. Ana sayfadaki "Become an early member" bölümünden: X kullanıcı adı → @claudesdev takip → son gönderiyi beğen → RT → yorum (yorum metni kullanıcıya ait) → Solana cüzdan adresi.
 - Her görev **25 puan** (toplam 100). Takip görevi sonradan eklendi: daha önce girmiş üyeler için ana sayfada isteğe bağlı bonus. Görevler sırayla, kart destesi gibi tek tek gelir.
 - X'in ücretsiz API'si beğeni/RT/yorumu doğrulamadığı için **güven sistemi** kullanılır: görev X'te açıldıktan sonra en az 4 sn geçmeden onaylanamaz.
 - Bitince **erken üye kartı** (#0001 gibi sıra numarası) gösterilir; X'te paylaşılabilir.
