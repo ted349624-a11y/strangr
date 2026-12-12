@@ -101,19 +101,14 @@
   .early-panel { width: 100%; max-width: 460px; text-align: left; border: 1.5px solid var(--accent); border-radius: 24px; padding: 20px 16px 4px;
     background: #14170f; display: flex; flex-direction: column; gap: 14px; scroll-margin-top: 80px; }
   .early-panel .ob-head h2 { font-size: 22px; }
-  .claim-btn { width: 100%; max-width: 460px; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 15px 20px;
-    border: 1.5px solid var(--accent); border-radius: 16px; background: #14170f; color: var(--accent); font-size: 17px; font-weight: 700;
-    -webkit-tap-highlight-color: transparent; touch-action: manipulation; animation: claimGlow 2.4s ease-in-out infinite; }
-  .claim-btn b { color: var(--gold); font-size: 14px; border: 1px solid rgba(255,207,74,.35); border-radius: 99px; padding: 3px 9px; }
-  .claim-btn:active { transform: scale(.98); }
   .card-btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border: 1.5px solid var(--accent); border-radius: 999px;
     background: #14170f; color: var(--text); font-size: 14px; font-weight: 600; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  .card-btn:active { transform: scale(.98); }
   .card-btn b { color: var(--accent); font-variant-numeric: tabular-nums; }
   .card-btn .sep { color: var(--muted); }
   .card-btn #cardBtnTxt { color: var(--muted); }
   .card-btn .mini-logo { width: 18px; height: 18px; border-radius: 6px; background: var(--accent); display: inline-flex; align-items: center; justify-content: center; gap: 3px; }
   .card-btn .mini-logo i { width: 4px; height: 4px; border-radius: 50%; background: var(--accent-ink); display: block; }
-  @keyframes claimGlow { 50% { box-shadow: 0 0 0 5px rgba(198,244,50,.12); } }
   .ob-wrap { max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
   .ob-head h2 { font-size: 26px; letter-spacing: -0.03em; }
   .ob-head p { color: var(--muted); font-size: 14px; margin-top: 6px; line-height: 1.45; }
@@ -260,7 +255,7 @@
   <div id="tsLanding" class="ts-inline" hidden></div>
   <p class="note" id="verify" hidden></p>
   <!-- Erken üyelik: X görevleri (isteğe bağlı, siteyi kullanmak için gerekmez) -->
-  <button class="claim-btn" id="claimBtn" hidden><span id="claimTxt">🎁 Claim early access</span><b id="claimPts">+100 pts</b></button>
+  <button class="card-btn" id="claimBtn" hidden><span class="mini-logo"><i></i><i></i></span><span id="claimTxt">Claim early access</span><span class="sep">·</span><b id="claimPts">+100 pts</b></button>
   <button class="card-btn" id="cardBtn" hidden><span class="mini-logo"><i></i><i></i></span>Early member <b id="cardNum">#0000</b><span class="sep">·</span><span id="cardBtnTxt">View card</span></button>
   <section class="early-panel" id="earlyPanel" hidden>
     <div class="ob-head" id="obHead">
@@ -428,8 +423,8 @@
     if (done) { $('cardNum').textContent = '#' + String(member.num).padStart(4, '0'); $('cardBtnTxt').textContent = cardOpen ? 'Hide card' : 'View card'; }
     $('earlyPanel').hidden = done ? !cardOpen : !panelOpen;
     const started = member && !done ? member.tasks.length : 0;
-    $('claimTxt').textContent = started ? `🎁 Continue early access · ${started}/4` : '🎁 Claim early access';
-    $('claimPts').textContent = `+${(4 - started) * (xcfg.taskPoints || 25)} pts`;
+    $('claimTxt').textContent = started ? 'Continue early access' : 'Claim early access';
+    $('claimPts').textContent = started ? `${started}/4` : `+${4 * (xcfg.taskPoints || 25)} pts`;
     if (welcomed) {
       if (done) { if ($('earlyWrap').hidden) renderDeck(); }
       else { if (!$('deck').children.length) buildDeck(); renderDeck(); }
