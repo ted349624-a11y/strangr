@@ -239,7 +239,7 @@
   <p class="note" id="earlyNote">🔓 Early access: complete 3 quick tasks on X to get in and earn <b style="color:var(--gold)">75 points</b>.</p>
   <button class="link-btn" id="myCard" hidden>My early member card</button>
   <button class="link-btn" id="editProfile" hidden>Edit my profile</button>
-  <div id="tsLanding" class="ts-inline"></div>
+  <div id="tsLanding" class="ts-inline" hidden></div>
   <p class="note" id="verify" hidden></p>
   <div class="pills"><span><b id="rChat">+5</b> points per chat</span><span><b id="rBonus">+20</b> <span id="rBonusTxt">after 3 min</span></span></div>
   <div class="x-support">
@@ -301,12 +301,17 @@
   <div class="ob-wrap">
     <div class="ob-head" id="obHead">
       <h2>Get early access</h2>
-      <p>Complete a few quick tasks on X to unlock Claudes. Each task gives you <b style="color:var(--gold)">+25 points</b> on the leaderboard.</p>
+      <p>Claudes matches you one-on-one with people building with Claude. Complete a few quick tasks on X to get in. Each task gives you <b style="color:var(--gold)">+25 points</b> on the leaderboard.</p>
+    </div>
+    <div id="gateBox" style="display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px 0">
+      <div id="tsGate" class="ts-inline"></div>
+      <p class="note" id="verifyGate">Checking your browser…</p>
     </div>
     <div class="ob-progress" id="obProg"><span id="obStep">Step 1 of 5</span><div class="track"><i id="obBar"></i></div></div>
     <div class="deck" id="deck"></div>
     <div id="earlyWrap" hidden></div>
     <p class="note">We can't see your X activity, so tasks work on trust. Your wallet address is never shown publicly.</p>
+    <p class="disclaimer">Claudes is an independent community for people who build with Claude. It is not affiliated with, endorsed by, or sponsored by Anthropic.</p>
   </div>
 </section>
 
@@ -401,6 +406,7 @@
   }
 
   // ---- Akış: erişim görevleri → profil → sohbet ----
+  let gating = true; // ilk açılış: doğrulama + üyelik kontrolü bitene kadar giriş ekranı
   let member = null, myRank = null, xcfg = { handle: 'claudesdev', postId: '', taskPoints: 25, minTaskMs: 8000 }, welcomed = false, pendingGo = false, myPoints = 0;
   function go() {
     if (!welcomed) { pendingGo = true; toast('Connecting…'); return; }
@@ -489,7 +495,7 @@
     }
   }
   function openOnboard() {
-    leaveChat(); buildDeck(); $('deck').hidden = false; show('onboard'); renderDeck();
+    leaveChat(); $('gateBox').hidden = true; buildDeck(); $('deck').hidden = false; show('onboard'); renderDeck();
   }
 
   // ---- Erken üye kartı ----
@@ -547,30 +553,33 @@ Get matched 1:1 with people building with Claude 👉 claudes.dev
   // ---- Bot koruması (Cloudflare Turnstile) ----
   const TURNSTILE_SITEKEY = '0x4AAAAAAGp9w2pZgcD1GXMs';
   let tsWidget = null, tsMode = null, tsHideTimer = null;
-  function hideLandingBox() {
+  function hideBox(id) {
     clearTimeout(tsHideTimer);
     tsHideTimer = setTimeout(() => {
-      $('tsLanding').classList.add('fade');
-      tsHideTimer = setTimeout(() => { $('tsLanding').hidden = true; }, 300);
+      $(id).classList.add('fade');
+      tsHideTimer = setTimeout(() => { $(id).hidden = true; }, 300);
     }, 1200);
   }
   function verifyMsg(text, warn) {
     const el = $('verify'); el.hidden = !text; el.textContent = text || ''; el.classList.toggle('warn', !!warn);
+    const g = $('verifyGate'); g.textContent = text || 'Checking your browser…'; g.classList.toggle('warn', !!warn);
   }
   // Ana sayfada kutu görünür; başka ekrandayken (yeniden bağlanma) sadece gerekirse ortada çıkar.
   function requestToken() {
     if (!window.turnstile) return;
-    const onLanding = $('landing').style.display !== 'none';
-    const mode = onLanding ? 'always' : 'interaction-only';
-    if (onLanding) { clearTimeout(tsHideTimer); $('tsLanding').classList.remove('fade'); $('tsLanding').hidden = false; }
-    if (tsWidget !== null && tsMode === mode) { window.turnstile.reset(tsWidget); return; }
+    // Giriş ekranında ve ana sayfada kutu görünür; başka ekranlarda (yeniden bağlanma) sadece gerekirse ortada çıkar.
+    const boxId = $('landing').style.display !== 'none' ? 'tsLanding' : (gating && $('onboard').style.display !== 'none') ? 'tsGate' : null;
+    const mode = boxId ? 'always' : 'interaction-only';
+    const target = boxId || 'ts';
+    if (boxId) { clearTimeout(tsHideTimer); $(boxId).classList.remove('fade'); $(boxId).hidden = false; }
+    if (tsWidget !== null && tsMode === target) { window.turnstile.reset(tsWidget); return; }
     if (tsWidget !== null) { try { window.turnstile.remove(tsWidget); } catch {} }
-    tsMode = mode;
-    tsWidget = window.turnstile.render(onLanding ? '#tsLanding' : '#ts', {
+    tsMode = target;
+    tsWidget = window.turnstile.render('#' + target, {
       sitekey: TURNSTILE_SITEKEY, appearance: mode, theme: 'dark', 'refresh-expired': 'manual',
       callback: (token) => {
         verifyMsg('');
-        if (tsMode === 'always') hideLandingBox();
+        if (tsMode !== 'ts') hideBox(tsMode);
         if (!ws || ws.readyState > 1) connect(token);
       },
       'error-callback': () => { verifyMsg("Couldn't verify your browser. Please refresh the page.", true); },
@@ -613,6 +622,10 @@ Get matched 1:1 with people building with Claude 👉 claudes.dev
         verifyMsg('');
         cfg = m; setPoints(m.points, false); $('online').textContent = m.online.toLocaleString();
         member = m.member; myRank = m.rank; if (m.x) xcfg = m.x; welcomed = true; refreshLanding();
+        if (gating) {
+          gating = false; $('gateBox').hidden = true;
+          if (member?.done) show('landing'); else openOnboard();
+        }
         if ($('onboard').style.display === 'block' && !$('deck').hidden) { buildDeck(); renderDeck(); }
         if (pendingGo) { pendingGo = false; go(); }
         $('rChat').textContent = '+' + m.chatPoints; $('rBonus').textContent = '+' + m.bonusPoints;
@@ -796,7 +809,8 @@ Get matched 1:1 with people building with Claude 👉 claudes.dev
     $('setupGo').disabled = !draft.role; $('setupGo').style.opacity = draft.role ? 1 : .5;
   }
   for (const b of $('roles').children) b.onclick = () => { draft.role = b.dataset.role; renderSetup(); };
-  $('setupBack').onclick = () => { refreshLanding(); show('landing'); };
+  const home = () => { if (!member?.done) return openOnboard(); refreshLanding(); show('landing'); };
+  $('setupBack').onclick = home;
   $('setupForm').onsubmit = (e) => {
     e.preventDefault();
     if (!draft.role) return;
@@ -827,7 +841,7 @@ Get matched 1:1 with people building with Claude 👉 claudes.dev
   $('start').onclick = go;
   $('myCard').onclick = openOnboard;
   $('lbBtn').onclick = openLeaders;
-  $('lbBack').onclick = () => { refreshLanding(); show('landing'); };
+  $('lbBack').onclick = () => { if (!welcomed) return show('onboard'); home(); };
   $('lbGo').onclick = go;
   $('editProfile').onclick = openSetup;
   $('profileBtn').onclick = openSetup;
@@ -871,7 +885,8 @@ Get matched 1:1 with people building with Claude 👉 claudes.dev
 
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('chat').style.display === 'flex') $('skip').click(); });
 
-  refreshLanding(); show('landing');
+  // İlk açılış: herkes önce giriş ekranını görür; görevleri bitirmiş üyeler doğrulamadan sonra ana sayfaya geçer.
+  show('onboard'); $('deck').hidden = true; $('obProg').hidden = true; $('earlyWrap').hidden = true; $('gateBox').hidden = false;
   if (window.turnstile) requestToken();
 })();
 </script>
