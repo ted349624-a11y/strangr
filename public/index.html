@@ -46,6 +46,7 @@
 
   /* ---------- Landing ---------- */
   .screen { flex: 1; overflow-y: auto; min-height: 0; }
+  #landing > * { flex-shrink: 0; } /* içerik uzun olunca butonlar ezilmesin */
   #landing { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 32px 22px; gap: 20px; }
   #landing h1 { font-size: clamp(36px, 8.5vw, 64px); line-height: 1; letter-spacing: -0.04em; font-weight: 700; }
   #landing h1 em { font-style: normal; color: var(--accent); }
@@ -105,6 +106,13 @@
     -webkit-tap-highlight-color: transparent; touch-action: manipulation; animation: claimGlow 2.4s ease-in-out infinite; }
   .claim-btn b { color: var(--gold); font-size: 14px; border: 1px solid rgba(255,207,74,.35); border-radius: 99px; padding: 3px 9px; }
   .claim-btn:active { transform: scale(.98); }
+  .card-btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border: 1.5px solid var(--accent); border-radius: 999px;
+    background: #14170f; color: var(--text); font-size: 14px; font-weight: 600; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  .card-btn b { color: var(--accent); font-variant-numeric: tabular-nums; }
+  .card-btn .sep { color: var(--muted); }
+  .card-btn #cardBtnTxt { color: var(--muted); }
+  .card-btn .mini-logo { width: 18px; height: 18px; border-radius: 6px; background: var(--accent); display: inline-flex; align-items: center; justify-content: center; gap: 3px; }
+  .card-btn .mini-logo i { width: 4px; height: 4px; border-radius: 50%; background: var(--accent-ink); display: block; }
   @keyframes claimGlow { 50% { box-shadow: 0 0 0 5px rgba(198,244,50,.12); } }
   .ob-wrap { max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
   .ob-head h2 { font-size: 26px; letter-spacing: -0.03em; }
@@ -253,6 +261,7 @@
   <p class="note" id="verify" hidden></p>
   <!-- Erken üyelik: X görevleri (isteğe bağlı, siteyi kullanmak için gerekmez) -->
   <button class="claim-btn" id="claimBtn" hidden><span id="claimTxt">🎁 Claim early access</span><b id="claimPts">+100 pts</b></button>
+  <button class="card-btn" id="cardBtn" hidden><span class="mini-logo"><i></i><i></i></span>Early member <b id="cardNum">#0000</b><span class="sep">·</span><span id="cardBtnTxt">View card</span></button>
   <section class="early-panel" id="earlyPanel" hidden>
     <div class="ob-head" id="obHead">
       <h2>🎁 Become an early member</h2>
@@ -415,7 +424,9 @@
     $('editProfile').hidden = !profile;
     // Erken üyelik bölümü: üyeyse kart görünür; değilse önce sadece "Claim early access" butonu
     $('claimBtn').hidden = done || panelOpen;
-    $('earlyPanel').hidden = !(done || panelOpen);
+    $('cardBtn').hidden = !done;
+    if (done) { $('cardNum').textContent = '#' + String(member.num).padStart(4, '0'); $('cardBtnTxt').textContent = cardOpen ? 'Hide card' : 'View card'; }
+    $('earlyPanel').hidden = done ? !cardOpen : !panelOpen;
     const started = member && !done ? member.tasks.length : 0;
     $('claimTxt').textContent = started ? `🎁 Continue early access · ${started}/4` : '🎁 Claim early access';
     $('claimPts').textContent = `+${(4 - started) * (xcfg.taskPoints || 25)} pts`;
@@ -429,6 +440,7 @@
   }
 
   // ---- Akış: erişim görevleri → profil → sohbet ----
+  let cardOpen = false;    // üyelerde erken üye kartı küçük bir butonun arkasında
   let panelOpen = false;   // yeni kullanıcı için görev bölümü "Claim early access" butonuna basınca açılır
   let deckTouched = false; // kullanıcı desteyle etkileşime girmeden giriş kutusuna odaklanma (telefonda klavye açılmasın)
   let member = null, myRank = null, xcfg = { handle: 'claudesdev', postId: '', taskPoints: 25, minTaskMs: 4000 }, welcomed = false, pendingGo = false, myPoints = 0;
@@ -584,7 +596,7 @@
   // ---- Erken üye kartı ----
   function showEarly() {
     if (!member?.done) return;
-    $('obHead').querySelector('h2').textContent = "🎉 You're an early member";
+    $('obHead').querySelector('h2').textContent = "You're an early member";
     $('obHead').querySelector('p').textContent = 'Share your card and climb the leaderboard by chatting.';
     $('deck').hidden = true; $('obProg').hidden = true;
     const w = $('earlyWrap'); w.hidden = false; w.innerHTML = '';
@@ -738,6 +750,7 @@ Get matched 1:1 with people building with Claude 👉 claudes.dev
       case 'gate': break; // eski sürüm: artık giriş kilidi yok
       case 'ob': {
         obDone();
+        if (m.member?.done && !member?.done) cardOpen = true; // görevleri şimdi bitirdi: kartı hemen göster
         member = m.member; myRank = m.rank; refreshLanding();
         renderDeck();
         break;
@@ -946,6 +959,10 @@ Get matched 1:1 with people building with Claude 👉 claudes.dev
   // ---- Olaylar ----
   $('start').onclick = go;
   $('claimBtn').onclick = () => { deckTouched = true; openOnboard(); };
+  $('cardBtn').onclick = () => {
+    cardOpen = !cardOpen; refreshLanding();
+    if (cardOpen) setTimeout(() => $('earlyPanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
+  };
   $('bopen_follow').onclick = () => {
     if (isStale()) forceReconnect();
     openedTasks.add('follow'); send({ t: 'ob_open', task: 'follow' }); $('err_bfollow').textContent = '';
