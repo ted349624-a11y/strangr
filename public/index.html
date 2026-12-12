@@ -489,6 +489,7 @@
       const a = $('open_' + st.id), b = $('claim_' + st.id);
       a.href = taskUrl(st.id);
       a.onclick = () => {
+        if (isStale()) forceReconnect();
         openedTasks.add(st.id);
         send({ t: 'ob_open', task: st.id }); $('err_' + st.id).textContent = '';
         let left = Math.ceil(xcfg.minTaskMs / 1000); clearInterval(b._t);
@@ -497,29 +498,48 @@
         if (left <= 0) { clearInterval(b._t); b.disabled = false; b.textContent = st.done; }
       };
       b.onclick = () => obSend(st.id, b, { t: 'ob_claim', task: st.id });
+      if (openedTasks.has(st.id)) b.disabled = false;
     }
   }
   // Açılmış görevler: bağlantı koparken gönderilemediyse yeniden bağlanınca tekrar bildirilir
   const openedTasks = new Set();
   // Görev isteklerini gönderir; bağlantı yoksa ya da cevap gelmezse kullanıcıya söyler (sessizce hiçbir şey olmaması yerine).
   let obPending = null;
+  let obQueued = null; // bağlantı yenilenirken bekleyen istek; yeniden bağlanınca bir kez otomatik gönderilir
+  const NET_ERR = "Couldn't reach the server. Check your connection and try again.";
   function obSend(field, btn, msg) {
-    const err = $('err_' + field);
-    if (!ws || ws.readyState !== 1) {
-      err.textContent = 'Reconnecting… try again in a few seconds.';
-      reconnectNow();
-      return false;
-    }
     obDone();
-    const label = btn.textContent;
-    btn.disabled = true; btn.textContent = 'Saving…';
-    obPending = { btn, label, field, timer: setTimeout(() => {
-      obDone();
-      err.textContent = "Couldn't reach the server. Check your connection and try again.";
-      reconnectNow();
-    }, 8000) };
+    $('err_' + field).textContent = '';
+    obPending = { btn, label: btn.textContent, field, timer: null, retried: false };
+    btn.disabled = true;
+    if (isStale()) return queueAndReconnect(field, btn, msg); // ölü hat: önce yenile
+    btn.textContent = 'Saving…';
+    obPending.timer = setTimeout(() => queueAndReconnect(field, btn, msg), 6000); // cevap yoksa hat ölü say
     send(msg);
     return true;
+  }
+  function queueAndReconnect(field, btn, msg) {
+    if (!obPending || obPending.retried) { obDone(); $('err_' + field).textContent = NET_ERR; return true; }
+    clearTimeout(obPending.timer);
+    obPending.retried = true;
+    btn.textContent = 'Reconnecting…';
+    obQueued = { field, msg };
+    obPending.timer = setTimeout(() => { obQueued = null; obDone(); $('err_' + field).textContent = NET_ERR; }, 15000);
+    forceReconnect();
+    return true;
+  }
+  function flushQueued() {
+    if (!obQueued) return;
+    const q = obQueued; obQueued = null;
+    // görevin açılış bilgisi az önce yeniden gönderildiyse sunucunun bekleme süresini aş
+    const delay = q.msg.t === 'ob_claim' ? (xcfg.minTaskMs || 0) + 400 : 0;
+    setTimeout(() => {
+      if (!obPending) return;
+      clearTimeout(obPending.timer);
+      obPending.btn.textContent = 'Saving…';
+      obPending.timer = setTimeout(() => { obDone(); $('err_' + q.field).textContent = NET_ERR; }, 8000);
+      send(q.msg);
+    }, delay);
   }
   function obDone() {
     if (!obPending) return;
@@ -641,18 +661,32 @@ Get matched 1:1 with people building with Claude 👉 claudes.dev
   window.onTurnstileLoad = requestToken;
   window.onTurnstileFail = () => verifyMsg('Verification could not load. Disable your ad blocker for this site and refresh.', true);
 
-  let reconnectTimer = null;
+  let reconnectTimer = null, lastMsgAt = Date.now();
   function reconnectNow() {
     if (ws && ws.readyState <= 1) return;
     clearTimeout(reconnectTimer); retry = 0; requestToken();
   }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reconnectNow(); });
-  window.addEventListener('pageshow', () => reconnectNow());
+  // iPhone başka uygulamaya geçince bağlantıyı bazen "açık" görünen ölü bir hat olarak bırakır.
+  // Sunucu 5 sn'de bir online sayısı yolladığı için bir süredir mesaj gelmediyse hat ölüdür.
+  const isStale = () => !ws || ws.readyState !== 1 || Date.now() - lastMsgAt > 12000;
+  function forceReconnect() {
+    if (ws) { ws.onclose = null; try { ws.close(); } catch {} }
+    ws = null; clearTimeout(reconnectTimer); retry = 0; requestToken();
+  }
+  function checkAlive() {
+    if (!ws || ws.readyState > 1) return reconnectNow();
+    if (ws.readyState !== 1) return;
+    const sentAt = Date.now();
+    send({ t: 'ping' });
+    setTimeout(() => { if (lastMsgAt < sentAt) forceReconnect(); }, 3000);
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkAlive(); });
+  window.addEventListener('pageshow', () => checkAlive());
 
   function connect(token) {
     ws = new WebSocket(`${proto}://${location.host}/ws?t=${encodeURIComponent(token || '')}`);
-    ws.onopen = () => { retry = 0; ws.send(JSON.stringify({ t: 'hello', id: clientId })); };
-    ws.onmessage = (e) => handle(JSON.parse(e.data));
+    ws.onopen = () => { retry = 0; lastMsgAt = Date.now(); ws.send(JSON.stringify({ t: 'hello', id: clientId })); };
+    ws.onmessage = (e) => { lastMsgAt = Date.now(); handle(JSON.parse(e.data)); };
     ws.onclose = () => { clearTimeout(reconnectTimer); reconnectTimer = setTimeout(requestToken, Math.min(1000 * 2 ** retry++, 10000)); };
   }
 
@@ -684,6 +718,7 @@ Get matched 1:1 with people building with Claude 👉 claudes.dev
         cfg = m; setPoints(m.points, false); $('online').textContent = m.online.toLocaleString();
         member = m.member; myRank = m.rank; if (m.x) xcfg = m.x; welcomed = true; refreshLanding();
         for (const t of openedTasks) send({ t: 'ob_open', task: t });
+        flushQueued();
         if (gating) {
           gating = false; $('gateBox').hidden = true;
           if (member?.done) show('landing'); else openOnboard();
@@ -906,6 +941,7 @@ Get matched 1:1 with people building with Claude 👉 claudes.dev
   // ---- Olaylar ----
   $('start').onclick = go;
   $('bopen_follow').onclick = () => {
+    if (isStale()) forceReconnect();
     openedTasks.add('follow'); send({ t: 'ob_open', task: 'follow' }); $('err_bfollow').textContent = '';
     const b = $('bclaim_follow'); let left = Math.ceil(xcfg.minTaskMs / 1000); clearInterval(b._t);
     b.disabled = true; b.textContent = `Checking… ${left}`;

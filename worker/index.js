@@ -284,6 +284,7 @@ export class Lobby extends DurableObject {
 
   async onMessage(user, raw) {
     let m; try { m = JSON.parse(raw); } catch { return; }
+    if (m.t === 'ping') return send(user.ws, { t: 'pong' }); // bağlantı canlı mı kontrolü
 
     if (m.t === 'hello') {
       if (user.clientId) return;
