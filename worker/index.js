@@ -64,11 +64,11 @@ const JOIN_TIMEOUT_MS = 20000; // eşleşen kişi bu sürede odaya bağlanmazsa 
 
 // ---------- erişim görevleri (X) ----------
 // Siteye girmek için: X kullanıcı adı → beğen → RT → yorum → Solana cüzdanı. Her görev 25 puan.
-// X'in ücretsiz API'si beğeni/RT/yorumu doğrulamaya izin vermediği için güven sistemi + en az 8 sn bekleme kullanılır.
+// X'in ücretsiz API'si beğeni/RT/yorumu doğrulamaya izin vermediği için güven sistemi + en az 4 sn bekleme kullanılır.
 const TASKS = ['like', 'rt', 'reply'];          // bit 1, 2, 4
 const ALL_TASKS = (1 << TASKS.length) - 1;
 const TASK_POINTS = 25;
-const MIN_TASK_MS = 8000;                       // görevi X'te açtıktan sonra "yaptım" demek için en az bu kadar geçmeli
+const MIN_TASK_MS = 4000;                       // görevi X'te açtıktan sonra "yaptım" demek için en az bu kadar geçmeli
 const X_USER_RE = /^[A-Za-z0-9_]{1,15}$/;
 const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 // Solana adresi: base58, çözülünce tam 32 bayt

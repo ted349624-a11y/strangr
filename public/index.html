@@ -409,7 +409,7 @@
 
   // ---- Akış: erişim görevleri → profil → sohbet ----
   let gating = true; // ilk açılış: doğrulama + üyelik kontrolü bitene kadar giriş ekranı
-  let member = null, myRank = null, xcfg = { handle: 'claudesdev', postId: '', taskPoints: 25, minTaskMs: 8000 }, welcomed = false, pendingGo = false, myPoints = 0;
+  let member = null, myRank = null, xcfg = { handle: 'claudesdev', postId: '', taskPoints: 25, minTaskMs: 4000 }, welcomed = false, pendingGo = false, myPoints = 0;
   function go() {
     if (!welcomed) { pendingGo = true; toast('Connecting…'); return; }
     if (!member?.done) return openOnboard();
