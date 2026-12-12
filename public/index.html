@@ -103,8 +103,8 @@
   .ob-progress { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
   .ob-progress .track { flex: 1; height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; }
   .ob-progress .track i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 99px; transition: width .4s; }
-  .deck { position: relative; height: 330px; margin-bottom: 26px; }
-  .tcard { position: absolute; inset: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 22px 20px;
+  .deck { display: grid; margin-bottom: 26px; }
+  .tcard { grid-area: 1 / 1; min-height: 330px; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 22px 20px;
     display: flex; flex-direction: column; gap: 12px; transition: transform .45s cubic-bezier(.2,.8,.2,1), opacity .45s; transform-origin: 50% 100%; }
   .tcard[data-pos="0"] { z-index: 3; }
   .tcard[data-pos="1"] { z-index: 2; transform: translateY(12px) scale(.94); opacity: .75; pointer-events: none; }
@@ -125,7 +125,10 @@
   .pbtn.x { background: #f1f2f4; color: #0f1419; }
   .pbtn.ghost { background: var(--panel2); color: var(--text); border: 1px solid var(--line); }
   .pbtn:disabled { opacity: .45; cursor: default; }
+  .pbtn { touch-action: manipulation; -webkit-tap-highlight-color: transparent; cursor: pointer; }
   .tcard .err { color: #ff8a8a; font-size: 13px; min-height: 18px; }
+  .tcard > * { flex-shrink: 0; }
+  .tcard .grow { flex-shrink: 1; }
   .at-input { display: flex; align-items: center; height: 52px; border-radius: 14px; border: 1px solid var(--line); background: #0c0d10; padding: 0 14px; gap: 4px; }
   .at-input:focus-within { border-color: var(--accent); }
   .at-input span { color: var(--muted); font-size: 17px; }
@@ -435,6 +438,8 @@
   }
   const cardEls = {};
   function buildDeck() {
+    // yeniden çizerken kullanıcının yazdıklarını koru (ör. bağlantı koptu ve yeniden kuruldu)
+    const keepX = $('obX')?.value, keepW = $('obW')?.value;
     const deck = $('deck'); deck.innerHTML = '';
     STEPS.forEach((st, k) => {
       const c = el('div', 'tcard'); c.dataset.step = k; cardEls[st.id] = c;
@@ -458,10 +463,11 @@
       deck.append(c);
     });
     // olaylar
-    $('obX').value = member?.x || '';
-    const sendX = () => { $('err_x').textContent = ''; send({ t: 'ob_user', x: $('obX').value }); };
+    $('obX').value = keepX || member?.x || '';
+    if (keepW) $('obW').value = keepW;
+    const sendX = () => { if (obSend('x', $('obXGo'), { t: 'ob_user', x: $('obX').value })) $('err_x').textContent = ''; };
     $('obXGo').onclick = sendX; $('obX').onkeydown = (e) => { if (e.key === 'Enter') sendX(); };
-    const sendW = () => { $('err_wallet').textContent = ''; send({ t: 'ob_wallet', wallet: $('obW').value.trim() }); };
+    const sendW = () => { if (obSend('wallet', $('obWGo'), { t: 'ob_wallet', wallet: $('obW').value.trim() })) $('err_wallet').textContent = ''; };
     $('obWGo').onclick = sendW; $('obW').onkeydown = (e) => { if (e.key === 'Enter') sendW(); };
     for (const st of STEPS.slice(1, 4)) {
       const a = $('open_' + st.id), b = $('claim_' + st.id);
@@ -473,8 +479,34 @@
         b._t = setInterval(() => { left--; if (left <= 0) { clearInterval(b._t); b.disabled = false; b.textContent = st.done; } else b.textContent = `Checking… ${left}`; }, 1000);
         if (left <= 0) { clearInterval(b._t); b.disabled = false; b.textContent = st.done; }
       };
-      b.onclick = () => send({ t: 'ob_claim', task: st.id });
+      b.onclick = () => obSend(st.id, b, { t: 'ob_claim', task: st.id });
     }
+  }
+  // Görev isteklerini gönderir; bağlantı yoksa ya da cevap gelmezse kullanıcıya söyler (sessizce hiçbir şey olmaması yerine).
+  let obPending = null;
+  function obSend(field, btn, msg) {
+    const err = $('err_' + field);
+    if (!ws || ws.readyState !== 1) {
+      err.textContent = 'Reconnecting… try again in a few seconds.';
+      reconnectNow();
+      return false;
+    }
+    obDone();
+    const label = btn.textContent;
+    btn.disabled = true; btn.textContent = 'Saving…';
+    obPending = { btn, label, field, timer: setTimeout(() => {
+      obDone();
+      err.textContent = "Couldn't reach the server. Check your connection and try again.";
+      reconnectNow();
+    }, 8000) };
+    send(msg);
+    return true;
+  }
+  function obDone() {
+    if (!obPending) return;
+    clearTimeout(obPending.timer);
+    obPending.btn.disabled = false; obPending.btn.textContent = obPending.label;
+    obPending = null;
   }
   function renderDeck() {
     const cur = currentStep();
@@ -588,11 +620,19 @@ Get matched 1:1 with people building with Claude 👉 claudes.dev
   window.onTurnstileLoad = requestToken;
   window.onTurnstileFail = () => verifyMsg('Verification could not load. Disable your ad blocker for this site and refresh.', true);
 
+  let reconnectTimer = null;
+  function reconnectNow() {
+    if (ws && ws.readyState <= 1) return;
+    clearTimeout(reconnectTimer); retry = 0; requestToken();
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reconnectNow(); });
+  window.addEventListener('pageshow', () => reconnectNow());
+
   function connect(token) {
     ws = new WebSocket(`${proto}://${location.host}/ws?t=${encodeURIComponent(token || '')}`);
     ws.onopen = () => { retry = 0; ws.send(JSON.stringify({ t: 'hello', id: clientId })); };
     ws.onmessage = (e) => handle(JSON.parse(e.data));
-    ws.onclose = () => setTimeout(requestToken, Math.min(1000 * 2 ** retry++, 10000));
+    ws.onclose = () => { clearTimeout(reconnectTimer); reconnectTimer = setTimeout(requestToken, Math.min(1000 * 2 ** retry++, 10000)); };
   }
 
   function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
@@ -635,11 +675,12 @@ Get matched 1:1 with people building with Claude 👉 claudes.dev
       case 'online': $('online').textContent = m.n.toLocaleString(); break;
       case 'gate': state = 'idle'; openOnboard(); break;
       case 'ob': {
+        obDone();
         member = m.member; myRank = m.rank; refreshLanding();
         if ($('onboard').style.display === 'block') renderDeck();
         break;
       }
-      case 'ob_err': { const e = $('err_' + m.field); if (e) e.textContent = m.text; break; }
+      case 'ob_err': { obDone(); const e = $('err_' + m.field); if (e) e.textContent = m.text; break; }
       case 'rank': myRank = m.rank; renderMyRank(); break;
       case 'searching': if (state === 'searching') setStatus('Finding someone for you…'); break;
       case 'matched':
@@ -672,7 +713,10 @@ Get matched 1:1 with people building with Claude 👉 claudes.dev
         break;
       case 'bonus_missed':
         $('bonus').classList.add('missed'); $('bonusLabel').textContent = 'No messages — no bonus'; clearInterval(bonusInterval); break;
-      case 'error': sys(m.text); break;
+      case 'error':
+        if (obPending) { const f = obPending.field; obDone(); $('err_' + f).textContent = m.text; }
+        else sys(m.text);
+        break;
     }
   }
 

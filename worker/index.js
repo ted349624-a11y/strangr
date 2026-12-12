@@ -266,7 +266,8 @@ export class Lobby extends DurableObject {
     if (country === 'XX' || country === 'T1') country = null; // bilinmiyor / Tor
     const user = { ws: server, ip: request.headers.get('X-Claudes-IP') || '', country, clientId: null, key: null, lastPartner: null, matching: false, opened: {} };
 
-    server.addEventListener('message', (e) => this.onMessage(user, e.data).catch(() => {}));
+    // Hata sessizce yutulmasın: kullanıcıya haber ver (ayrıntı loglanmaz, loglar kapalı)
+    server.addEventListener('message', (e) => this.onMessage(user, e.data).catch(() => send(server, { t: 'error', text: 'Something went wrong. Please try again.' })));
     const close = () => this.onClose(user);
     server.addEventListener('close', close);
     server.addEventListener('error', close);
