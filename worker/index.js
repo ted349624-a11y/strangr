@@ -36,6 +36,9 @@ export default {
       return json({ error: 'Not found' }, 404);
     } catch (e) {
       const detail = String((e && (e.message || e)) || 'unknown').slice(0, 200);
+      if (/Exceeded allowed|free tier/i.test(detail)) {
+        return json({ error: 'We\u2019re getting a lot of visitors right now. Please try again in a little while.', detail }, 503);
+      }
       return json({ error: 'Something went wrong. Please try again.', detail }, 500);
     }
   },
@@ -86,14 +89,19 @@ export class Cards extends DurableObject {
       tasks: TASKS,
     };
     this.recent = new Map(); // ip -> [zaman damgaları], sadece bellekte
+    this.opened = new Map(); // "k:task" -> görevin açıldığı an, sadece bellekte (veritabanına yazmamak için)
+    this.cnt = null;         // alınan kart sayısı, bellekte tutulur
     this.sql.exec(`CREATE TABLE IF NOT EXISTS members (
       k TEXT PRIMARY KEY, x TEXT NOT NULL, xl TEXT NOT NULL UNIQUE, tasks TEXT NOT NULL DEFAULT '',
       num INTEGER UNIQUE, created INTEGER NOT NULL, joined INTEGER)`);
-    this.sql.exec(`CREATE TABLE IF NOT EXISTS opened (k TEXT NOT NULL, task TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (k, task))`);
+    this.sql.exec('DROP TABLE IF EXISTS opened');
   }
 
+  // Numaralar 1'den sırayla verildiği için kart sayısı = en büyük numara.
+  // MAX(num) index'ten tek satır okur; sonuç bellekte tutulur.
   count() {
-    return this.sql.exec('SELECT COUNT(*) AS c FROM members WHERE num IS NOT NULL').one().c;
+    if (this.cnt === null) this.cnt = this.sql.exec('SELECT COALESCE(MAX(num), 0) AS n FROM members').one().n;
+    return this.cnt;
   }
 
   row(k) {
@@ -139,8 +147,10 @@ export class Cards extends DurableObject {
   }
 
   open(k, task) {
-    if (!KEY_RE.test(k || '') || !TASKS.includes(task) || !this.row(k)) return { ok: false };
-    this.sql.exec('INSERT OR IGNORE INTO opened (k, task, ts) VALUES (?, ?, ?)', k, task, Date.now());
+    if (!KEY_RE.test(k || '') || !TASKS.includes(task)) return { ok: false };
+    const key = k + ':' + task;
+    if (!this.opened.has(key)) this.opened.set(key, Date.now());
+    if (this.opened.size > 50000) this.opened.clear();
     return { ok: true };
   }
 
@@ -155,16 +165,17 @@ export class Cards extends DurableObject {
     if (!done.includes(task)) {
       const next = TASKS.find((t) => !done.includes(t));
       if (task !== next) throw userError('Please complete the tasks in order.');
-      const o = this.sql.exec('SELECT ts FROM opened WHERE k = ? AND task = ?', k, task).toArray()[0];
-      if (!o) throw userError('Open the task on X first.');
-      if (Date.now() - o.ts < this.minTaskMs) throw userError('Finish the task on X, then tap Done.');
+      const ts = this.opened.get(k + ':' + task);
+      if (!ts) throw userError('Open the task on X first.');
+      if (Date.now() - ts < this.minTaskMs) throw userError('Finish the task on X, then tap Done.');
       done.push(task);
       this.sql.exec('UPDATE members SET tasks = ? WHERE k = ?', done.join(','), k);
-      this.sql.exec('DELETE FROM opened WHERE k = ? AND task = ?', k, task);
+      this.opened.delete(k + ':' + task);
     }
     if (TASKS.every((t) => done.includes(t)) && r.num == null) {
       const n = this.sql.exec('SELECT COALESCE(MAX(num), 0) + 1 AS n FROM members').one().n;
       this.sql.exec('UPDATE members SET num = ?, joined = ? WHERE k = ?', n, Date.now(), k);
+      this.cnt = n;
     }
     return this.state(k);
   }
