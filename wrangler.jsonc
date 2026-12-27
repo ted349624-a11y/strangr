@@ -20,7 +20,7 @@
   ],
   "vars": {
     "X_HANDLE": "claudesdev",
-    "X_POST_ID": "2131879365776716163",
+    "X_POST_ID": "2137282185321484585",
     "MIN_TASK_MS": "4000"
   },
   // TURNSTILE_SECRET: Cloudflare panelinde Secret olarak duruyor, buraya yazma.
