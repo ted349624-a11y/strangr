@@ -1,0 +1,28 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "strangr",
+  "main": "worker/index.js",
+  "compatibility_date": "2025-09-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "CARDS", "class_name": "Cards" }
+    ]
+  },
+  // v1/v2: eski sitenin sınıfları. Silinirse eski veriler de silinir, o yüzden duruyorlar.
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Lobby"] },
+    { "tag": "v2", "new_sqlite_classes": ["Room"] },
+    { "tag": "v3", "new_sqlite_classes": ["Cards"] }
+  ],
+  "vars": {
+    "X_HANDLE": "claudesdev",
+    "X_POST_ID": "2131879365776716163",
+    "MIN_TASK_MS": "4000"
+  },
+  // TURNSTILE_SECRET: Cloudflare panelinde Secret olarak duruyor, buraya yazma.
+  "observability": { "enabled": false, "logs": { "enabled": false } }
+}
