@@ -22,7 +22,7 @@
   ],
   "vars": {
     // Doluysa sitedeki her adres buraya yönlendirilir. Boş bırakırsan site normal açılır.
-    "REDIRECT_URL": "https://docs.google.com/forms/d/e/1FAIpQLSdnnYQInEyCu8n_QcJwUCYmK-Od9f8ijSjV9Xm8dVJdLZB3ag/viewform",
+    "REDIRECT_URL": "https://docs.google.com/forms/d/e/1FAIpQLSd0jqj64Sx6NaEbvAFlt5lLpeMSCrePO2JcwHyMt0-QQJquOg/viewform",
     "X_HANDLE": "claudesdev",
     "X_POST_ID": "2137282185321484585",
     "MIN_TASK_MS": "4000"
