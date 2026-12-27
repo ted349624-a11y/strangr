@@ -34,8 +34,9 @@ export default {
       if (url.pathname === '/api/open') return reply(await stub.open(body.k, body.task));
       if (url.pathname === '/api/claim') return reply(await stub.claim(body.k, body.task));
       return json({ error: 'Not found' }, 404);
-    } catch {
-      return json({ error: 'Something went wrong. Please try again.' }, 500);
+    } catch (e) {
+      const detail = String((e && (e.message || e)) || 'unknown').slice(0, 200);
+      return json({ error: 'Something went wrong. Please try again.', detail }, 500);
     }
   },
 };

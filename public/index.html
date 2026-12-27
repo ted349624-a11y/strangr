@@ -193,8 +193,12 @@
     const opts = body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {};
     let res;
     try { res = await fetch(path, opts); } catch { throw new Error('Couldn\u2019t reach the server. Check your connection and try again.'); }
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) { const e = new Error(data.error || 'Something went wrong. Please try again.'); e.code = data.code; throw e; }
+    const data = await res.json().catch(() => null);
+    if (!data) throw new Error(`Server error (HTTP ${res.status}). Please try again.`);
+    if (!res.ok) {
+      const e = new Error((data.error || 'Something went wrong. Please try again.') + (data.detail ? ` [${data.detail}]` : ''));
+      e.code = data.code; throw e;
+    }
     return data;
   }
 
