@@ -5,7 +5,9 @@
   "compatibility_date": "2025-09-01",
   "assets": {
     "directory": "./public",
-    "binding": "ASSETS"
+    "binding": "ASSETS",
+    // REDIRECT_URL doluyken sayfa dosyaları yerine önce Worker çalışsın (herkesi yönlendirmek için)
+    "run_worker_first": true
   },
   "durable_objects": {
     "bindings": [
@@ -19,6 +21,8 @@
     { "tag": "v3", "new_sqlite_classes": ["Cards"] }
   ],
   "vars": {
+    // Doluysa sitedeki her adres buraya yönlendirilir. Boş bırakırsan site normal açılır.
+    "REDIRECT_URL": "https://docs.google.com/forms/d/e/1FAIpQLSdnnYQInEyCu8n_QcJwUCYmK-Od9f8ijSjV9Xm8dVJdLZB3ag/viewform",
     "X_HANDLE": "claudesdev",
     "X_POST_ID": "2137282185321484585",
     "MIN_TASK_MS": "4000"

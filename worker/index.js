@@ -13,6 +13,10 @@ const json = (data, status = 200) =>
 
 export default {
   async fetch(request, env) {
+    // Yönlendirme modu: herkesi forma gönder (veritabanına hiç dokunmaz)
+    if (/^https:\/\//.test(env.REDIRECT_URL || '')) {
+      return new Response(null, { status: 302, headers: { location: env.REDIRECT_URL, 'cache-control': 'no-store' } });
+    }
     const url = new URL(request.url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
 
